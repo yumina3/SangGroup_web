@@ -41,9 +41,9 @@ const TAB_IDLE = "bg-ag-surface-low text-ag-slate-secondary hover:text-ag-slate"
  * kolom balasan. Di ponsel daftar dan ruang obrolan bergantian agar tidak
  * berdesakan (SRS-D-07).
  *
- * Data percakapan masih demo internal. Pesan yang dikirim hanya ditambahkan
- * ke state layar dan diberi keterangan pratinjau; belum ada penyimpanan ke
- * database sampai modul pesan tersambung.
+ * Daftar percakapan dibentuk dari pengajuan calon pembeli atas listing agen.
+ * Pesan yang dikirim hanya ditambahkan ke state layar (pratinjau) karena
+ * schema belum memiliki tabel pesan.
  */
 export default function MessagesWorkspace({ conversations, initialContactId }) {
   const initialConversation = useMemo(
@@ -165,14 +165,14 @@ export default function MessagesWorkspace({ conversations, initialContactId }) {
         description="Komunikasi langsung dengan calon pembeli dan prospek kaveling. Pilih percakapan untuk membalas dari satu tempat."
         actions={
           <span className="inline-flex items-center rounded-md bg-ag-surface-low px-2.5 py-1 text-[11px] font-semibold text-ag-slate-secondary">
-            Demo internal
+            Pratinjau
           </span>
         }
       />
 
-      <InfoNotice title="Pratinjau pesan (belum tersimpan)">
-        Percakapan masih memakai data demo internal. Pesan yang Anda kirim hanya muncul di layar
-        sampai tabel pesan tersambung ke database.
+      <InfoNotice tone="warning" title="Pesan belum disimpan permanen">
+        Daftar percakapan diambil dari pengajuan calon pembeli atas listing Anda. Balasan yang Anda
+        ketik masih pratinjau di layar karena belum ada tabel pesan di database.
       </InfoNotice>
 
       <div className="flex h-[calc(100dvh-13rem)] min-h-[520px] max-h-[820px] overflow-hidden rounded-dash border border-ag-line bg-white shadow-[0_1px_4px_rgba(0,0,0,0.03)]">

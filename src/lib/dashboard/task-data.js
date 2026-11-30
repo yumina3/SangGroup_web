@@ -5,172 +5,15 @@ import { TASK_TYPES } from "./ui-constants";
 export { TASK_TYPES } from "./ui-constants";
 
 /**
- * Tugas tindak lanjut (demo, hanya-baca).
+ * Tugas tindak lanjut (hanya-baca, diturunkan dari pengajuan nyata).
  *
- * SRS/PRD belum punya entitas tugas, jadi daftar ini adalah data contoh yang
- * diturunkan dari pengajuan yang sama dengan halaman Pengajuan dan Deals.
- * Tanggal disimpan sebagai offset hari lalu dihitung ulang pada request time
- * supaya label "Hari ini", "Besok", dan "Terlambat" tidak berbohong ketika
- * demo dibuka beberapa hari kemudian. Tidak ada aksi tulis di halaman ini.
+ * SRS/PRD belum punya entitas tugas, jadi daftar ini dibentuk dari pengajuan
+ * milik agen yang sedang login — bukan data contoh. Tanggal jatuh tempo
+ * dihitung sebagai offset hari pada request time supaya label "Hari ini",
+ * "Besok", dan "Terlambat" tetap benar. Tidak ada aksi tulis di halaman ini.
  */
 
 const ZONE = "Asia/Jakarta";
-
-const TASK_DEFINITIONS = [
-  {
-    id: "tsk-01",
-    title: "Hubungi Rani Hartono",
-    type: "CONTACT",
-    buyerName: "Rani Hartono",
-    propertyTitle: "Rumah Tipe 36 — Blok A",
-    unit: "Candisari Heights · A-04",
-    inquiryId: "inq-501",
-    dueOffsetDays: -1,
-    dueTime: "11:00",
-    status: "OPEN",
-    note: "Konfirmasi ulang kesiapan survei unit contoh.",
-  },
-  {
-    id: "tsk-02",
-    title: "Kirim brosur ke Arif Setyawan",
-    type: "DOCUMENT",
-    buyerName: "Arif Setyawan",
-    propertyTitle: "Rumah Tipe 45 — Kavling B",
-    unit: "Tembalang Hillcrest · B-07",
-    inquiryId: "inq-502",
-    dueOffsetDays: 0,
-    dueTime: "15:00",
-    status: "OPEN",
-    note: "Sertakan simulasi KPR sesuai permintaan pembeli.",
-  },
-  {
-    id: "tsk-03",
-    title: "Siapkan unit untuk kunjungan Dian Larasati",
-    type: "VISIT",
-    buyerName: "Dian Larasati",
-    propertyTitle: "Rumah Tipe 60 — Kavling C",
-    unit: "Sambiroto Verde · C-02",
-    inquiryId: "inq-503",
-    dueOffsetDays: 2,
-    dueTime: "10:00",
-    status: "OPEN",
-    note: "Temani kunjungan keluarga dan siapkan denah ruang keluarga.",
-  },
-  {
-    id: "tsk-04",
-    title: "Follow up Bagas Nugroho",
-    type: "CONTACT",
-    buyerName: "Bagas Nugroho",
-    propertyTitle: "Rumah Tipe 60 — Kavling C",
-    unit: "Sambiroto Verde · C-02",
-    inquiryId: "inq-504",
-    dueOffsetDays: 3,
-    dueTime: "13:00",
-    status: "OPEN",
-    note: "Tanyakan kepastian jadwal setelah pencairan dana.",
-  },
-  {
-    id: "tsk-05",
-    title: "Kirim simulasi KPR ke Dewi Anggraini",
-    type: "DOCUMENT",
-    buyerName: "Dewi Anggraini",
-    propertyTitle: "Rumah Tipe 60 — Kavling C",
-    unit: "Sambiroto Verde · C-02",
-    inquiryId: "inq-507",
-    dueOffsetDays: 4,
-    dueTime: "09:30",
-    status: "OPEN",
-    note: "Pembeli meminta simulasi sebelum survei lokasi.",
-  },
-  {
-    id: "tsk-06",
-    title: "Konfirmasi berkas Bagas Setiawan",
-    type: "DOCUMENT",
-    buyerName: "Bagas Setiawan",
-    propertyTitle: "Rumah Tipe 45 — Kavling B",
-    unit: "Tembalang Hillcrest · B-07",
-    inquiryId: "inq-508",
-    dueOffsetDays: 5,
-    dueTime: "14:00",
-    status: "OPEN",
-    note: "Cek kelengkapan berkas KPR untuk unit yang dipesan.",
-  },
-  {
-    id: "tsk-07",
-    title: "Follow up Rani Hartono",
-    type: "CONTACT",
-    buyerName: "Rani Hartono",
-    propertyTitle: "Rumah Tipe 36 — Blok A",
-    unit: "Candisari Heights · A-04",
-    inquiryId: "inq-501",
-    dueOffsetDays: -2,
-    dueTime: "15:00",
-    status: "DONE",
-    completedOffsetDays: -2,
-    completedTime: "15:20",
-    note: "Pembeli minta dikirim ulang jadwal survei.",
-  },
-  {
-    id: "tsk-08",
-    title: "Kunjungan Hendra Wibisono",
-    type: "VISIT",
-    buyerName: "Hendra Wibisono",
-    propertyTitle: "Rumah Tipe 36 — Blok A",
-    unit: "Candisari Heights · A-04",
-    inquiryId: "inq-505",
-    dueOffsetDays: -3,
-    dueTime: "10:00",
-    status: "DONE",
-    completedOffsetDays: -3,
-    completedTime: "11:00",
-    note: "Kunjungan selesai, pembeli membandingkan tipe lain.",
-  },
-  {
-    id: "tsk-09",
-    title: "Kirim brosur ke Arif Setyawan",
-    type: "DOCUMENT",
-    buyerName: "Arif Setyawan",
-    propertyTitle: "Rumah Tipe 45 — Kavling B",
-    unit: "Tembalang Hillcrest · B-07",
-    inquiryId: "inq-502",
-    dueOffsetDays: -5,
-    dueTime: "09:00",
-    status: "DONE",
-    completedOffsetDays: -5,
-    completedTime: "09:30",
-    note: "Brosur dan daftar spesifikasi sudah dikirim.",
-  },
-  {
-    id: "tsk-10",
-    title: "Telepon Kurnia Saputra",
-    type: "CONTACT",
-    buyerName: "Kurnia Saputra",
-    propertyTitle: "Rumah Tipe 36 — Blok A",
-    unit: "Candisari Heights · A-04",
-    inquiryId: "inq-506",
-    dueOffsetDays: -7,
-    dueTime: "14:00",
-    status: "DONE",
-    completedOffsetDays: -7,
-    completedTime: "14:20",
-    note: "Pembeli menunda rencana karena skema pembayaran.",
-  },
-  {
-    id: "tsk-11",
-    title: "Arsipkan berkas Sinta Maharani",
-    type: "DOCUMENT",
-    buyerName: "Sinta Maharani",
-    propertyTitle: "Rumah Tipe 45 — Blok D",
-    unit: "Sambiroto Verde · D-09",
-    inquiryId: "inq-509",
-    dueOffsetDays: -9,
-    dueTime: "10:00",
-    status: "DONE",
-    completedOffsetDays: -9,
-    completedTime: "10:30",
-    note: "Berkas transaksi unit terjual sudah diarsipkan.",
-  },
-];
 
 function jakartaParts(date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -327,9 +170,9 @@ const DAY = 86_400_000;
 export async function getAgentTasks(now = new Date()) {
   const { inquiries } = await getAgentDashboard();
 
-  // Belum ada sesi/DB: tampilkan contoh agar UI tetap bisa dipelajari.
-  if (inquiries.length === 0) return buildTasks(TASK_DEFINITIONS, now);
-
+  // Tugas SELALU diturunkan dari pengajuan nyata milik agen yang login.
+  // (Dulu, saat daftar kosong, data contoh ditampilkan sehingga seolah-olah
+  // ada tugas padahal database kosong.)
   const definitions = inquiries.map((inquiry, index) => {
     const done = ["COMPLETED", "CANCELLED", "REJECTED"].includes(inquiry.status);
     const created = new Date(inquiry.createdAt).getTime();

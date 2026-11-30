@@ -28,7 +28,7 @@ const TYPE_OPTIONS = [
 ];
 
 /**
- * Tugas Tindak Lanjut (demo, hanya-baca).
+ * Tugas Tindak Lanjut (hanya-baca).
  *
  * Tidak ada checkbox aktif, tombol tambah, atau modal: SRS/PRD belum punya
  * entitas tugas, jadi halaman ini hanya menampilkan agenda contoh yang
@@ -65,7 +65,7 @@ export default function TaskWorkspace({ tasks, counts, todayLabel }) {
       <PageHeader
         eyebrow={["Portal Agen"]}
         title="Tugas Tindak Lanjut"
-        description="Agenda kontak, survei kaveling, dan kelengkapan dokumen calon pembeli. Daftar ini hanya-baca pada mode demo."
+        description="Agenda kontak, survei kaveling, dan kelengkapan dokumen calon pembeli, diturunkan dari pengajuan masuk."
         actions={
           <span className="inline-flex items-center gap-2 rounded-lg border border-ag-line bg-white px-3 py-2 text-[12px] font-semibold text-ag-slate shadow-sm">
             <IconCalendar size={17} className="text-ag-gold" />
@@ -79,9 +79,8 @@ export default function TaskWorkspace({ tasks, counts, todayLabel }) {
         className="flex flex-col gap-1 rounded-dash border border-ag-line bg-ag-surface-low px-4 py-3 text-[12.5px] leading-relaxed text-ag-slate sm:flex-row sm:items-center sm:justify-between"
       >
         <span>
-          <strong className="font-semibold">Mode demo · hanya-baca.</strong> Tugas diturunkan dari
-          pengajuan yang ada; menambah, mencentang, atau mengubah jadwal belum tersedia dan tidak
-          disimpan.
+          <strong className="font-semibold">Hanya-baca.</strong> Tugas dibentuk otomatis dari
+          pengajuan atas listing Anda; menambah, mencentang, atau mengubah jadwal belum tersedia.
         </span>
         <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-ag-slate-muted">
           Tanpa aksi tulis
@@ -325,7 +324,7 @@ export default function TaskWorkspace({ tasks, counts, todayLabel }) {
           </span>
           <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-ag-slate-muted">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ag-slate-muted" />
-            Mode demo · tanpa sinkronisasi
+            Tanpa sinkronisasi
           </span>
         </div>
       </section>

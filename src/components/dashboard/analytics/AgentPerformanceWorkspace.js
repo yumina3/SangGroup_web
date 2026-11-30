@@ -132,9 +132,9 @@ export default function AgentPerformanceWorkspace({ datasets, agent }) {
         }
       />
 
-      <InfoNotice title="Data kinerja masih demo internal">
-        Target, indikator, tren, dan aktivitas berasal dari data contoh yang konsisten dengan halaman
-        Analitik Penjualan. Unduhan dibuat di browser tanpa mengirim data ke server.
+      <InfoNotice tone="info" title="Kinerja dihitung dari listing dan pengajuan Anda">
+        Target kuartal ditetapkan internal; indikator, tren, dan aktivitas dihitung dari listing
+        serta pengajuan milik agen yang sedang login. Unduhan dibuat di browser.
       </InfoNotice>
 
       <Panel bodyClassName="space-y-4 p-5">

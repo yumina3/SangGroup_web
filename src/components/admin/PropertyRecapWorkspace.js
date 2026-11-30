@@ -17,11 +17,13 @@ import {
 } from "@/components/dashboard/icons";
 import { downloadCsv } from "@/lib/dashboard/csv";
 import {
+  formatDate,
   formatNumber,
   formatRupiah,
   formatRupiahShort,
   initialsOf,
 } from "@/lib/dashboard/format";
+import { reportHeader, reportStamp } from "@/lib/dashboard/report";
 import TablePagination from "./TablePagination";
 
 const PAGE_SIZE = 9;
@@ -67,7 +69,12 @@ const VERIFICATION_BADGE = {
  * ulang data di server; filter cluster/kategori/agen/status dan pencarian
  * bekerja dari data yang sudah diterima halaman agar respons instan.
  */
-export default function PropertyRecapWorkspace({ recap, properties, period: initialPeriod }) {
+export default function PropertyRecapWorkspace({
+  recap,
+  properties,
+  period: initialPeriod,
+  generatedAt,
+}) {
   const toast = useToast();
 
   const [period, setPeriod] = useState(initialPeriod);
@@ -81,6 +88,15 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
 
   const hasFilter =
     period !== "all" || Boolean(cluster || category || agent || status || search.trim());
+
+  /**
+   * Waktu laporan = saat halaman dirender di server. `generatedAt` berbentuk
+   * string ISO (bukan Date) karena Date menyebar menjadi props Server → Client
+   * yang tidak stabil. Jam di browser hanya cadangan bila data itu tidak ada.
+   */
+  const reportTime = generatedAt ? new Date(generatedAt) : new Date();
+  const periodLabel =
+    PERIODS.find((item) => item.value === period)?.label ?? PERIODS[0].label;
 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -149,6 +165,7 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
 
   function exportCsv() {
     const header = [
+      "Tanggal Dibuat",
       "Properti",
       "Kavling",
       "Cluster",
@@ -159,6 +176,7 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
       "Verifikasi",
     ];
     const body = rows.map((property) => [
+      formatDate(property.createdAt),
       property.title,
       property.unit,
       property.cluster,
@@ -169,7 +187,30 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
       VERIFICATION_LABEL[property.verificationStatus] ?? property.verificationStatus,
     ]);
 
-    const created = downloadCsv("rekap-properti", [header, ...body]);
+    const filterLabel = [
+      `Periode: ${periodLabel}`,
+      cluster && `Cluster: ${cluster}`,
+      category && `Kategori: ${category}`,
+      agent && `Agen: ${agent}`,
+      status && `Ketersediaan: ${BUSINESS_LABEL[status] ?? status}`,
+      search.trim() && `Pencarian: "${search.trim()}"`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    const created = downloadCsv(
+      "rekap-properti",
+      [
+        ...reportHeader({
+          title: "Laporan Rekap Properti SANG Group",
+          generatedAt: reportTime,
+          filterLabel,
+        }),
+        header,
+        ...body,
+      ],
+      { stamp: reportStamp(reportTime) },
+    );
     toast.push(
       created ? `Ekspor ${rows.length} properti ke CSV dibuat.` : "Tidak ada properti untuk diekspor.",
       created ? "success" : "danger",
@@ -634,13 +675,14 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
                 <th scope="col" className="px-4 py-3">Agen</th>
                 <th scope="col" className="px-4 py-3">Harga</th>
                 <th scope="col" className="px-4 py-3">Ketersediaan</th>
+                <th scope="col" className="px-4 py-3">Tanggal Dibuat</th>
                 <th scope="col" className="px-6 py-3 text-right">Verifikasi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ag-line/70">
               {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-8 text-center text-ag-slate-secondary">
+                  <td colSpan={9} className="px-6 py-8 text-center text-ag-slate-secondary">
                     Tidak ada properti yang cocok dengan pencarian atau filter.
                   </td>
                 </tr>
@@ -686,6 +728,9 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
                       >
                         {BUSINESS_LABEL[property.businessStatus] ?? property.businessStatus}
                       </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-ag-slate-secondary">
+                      {formatDate(property.createdAt)}
                     </td>
                     <td className="px-6 py-3 text-right">
                       <span

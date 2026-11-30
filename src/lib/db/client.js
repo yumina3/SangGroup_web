@@ -31,8 +31,12 @@ export function getDb() {
       // transaksi. Tanpa ini dua transaksi paralel yang menjalankan SQL
       // identik memakai nama yang sama dan PostgreSQL menolaknya dengan
       // "prepared statement already exists".
+      // `process.pid` + cap waktu juga perlu: `next build` menjalankan
+      // beberapa worker process sekaligus. Tiap proses memulai penghitung dari
+      // nol, jadi tanpa penanda proses dua worker bisa menghasilkan nama yang
+      // sama untuk SQL yang sama di pooler Supabase (transaction mode).
       statementNameGenerator: (query) =>
-        `sang_${(globalForPrisma.__sangStatementSeq += 1)}_${hashQuery(query.sql)}`,
+        `${statementTag()}_${(globalForPrisma.__sangStatementSeq += 1)}_${hashQuery(query.sql)}`,
     });
 
     globalForPrisma.__sangPrisma = new PrismaClient({
@@ -45,6 +49,13 @@ export function getDb() {
 }
 
 globalForPrisma.__sangStatementSeq ??= 0;
+
+/** Awalan nama statement yang unik per proses (aman untuk banyak worker). */
+function statementTag() {
+  globalForPrisma.__sangStatementTag ??=
+    `sang_${process.pid.toString(36)}_${Date.now().toString(36)}`;
+  return globalForPrisma.__sangStatementTag;
+}
 
 /**
  * Satu pool per proses. Pool di-cache global supaya hot reload dev server

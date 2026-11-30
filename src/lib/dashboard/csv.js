@@ -17,9 +17,12 @@ export function csvCell(value) {
  *
  * @param {string} filename nama berkas tanpa ekstensi
  * @param {Array<Array<string|number>>} rows baris pertama adalah header
+ * @param {{ stamp?: string }} [options] cap waktu opsional (mis. "2026-11-30-1605");
+ *   bila diisi, nama berkas menjadi `<filename>-<stamp>.csv` agar beberapa
+ *   ekspor pada hari yang sama tidak saling menimpa.
  * @returns {boolean} true bila unduhan dibuat
  */
-export function downloadCsv(filename, rows) {
+export function downloadCsv(filename, rows, { stamp } = {}) {
   if (typeof document === "undefined" || rows.length === 0) return false;
 
   const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
@@ -28,7 +31,7 @@ export function downloadCsv(filename, rows) {
   const link = document.createElement("a");
 
   link.href = url;
-  link.download = `${filename}-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = `${filename}-${stamp || new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(link);
   link.click();
   link.remove();

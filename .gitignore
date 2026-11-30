@@ -42,6 +42,8 @@ AGENTS.md
 .idea/
 .vscode/
 /uploads
+# Foto hasil unggah mode praktik (berkas seed di public/uploads/seed tetap di-commit)
+/public/uploads/properties/
 
 # kunci & sertifikat
 *.pem

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 
+import AdminExportButton from "@/components/admin/AdminExportButton";
 import ListingStatusPanel from "@/components/admin/ListingStatusPanel";
 import RecentActivity from "@/components/admin/RecentActivity";
 import VerificationQueue from "@/components/admin/VerificationQueue";
@@ -16,7 +17,6 @@ import {
   IconAlert,
   IconBadge,
   IconBuilding,
-  IconDownload,
   IconHourglass,
   IconInbox,
   IconUsers,
@@ -112,14 +112,19 @@ async function AdminDashboardContent({ searchParams }) {
         description="Pantau verifikasi listing, pengguna, dan aktivitas sistem SANG Group."
         actions={
           <>
-            <ActionButton
-              variant="outline"
-              disabled
-              title="Ekspor rekap tersedia setelah modul rekap tersambung"
-            >
-              <IconDownload size={16} />
-              Ekspor Rekap
-            </ActionButton>
+            <AdminExportButton
+              summary={{
+                total: recap.totalProperties,
+                tersedia: recap.byBusiness.tersedia ?? 0,
+                dipesan: recap.byBusiness.dipesan ?? 0,
+                terjual: recap.byBusiness.terjual ?? 0,
+                pending: recap.byVerification.pending ?? 0,
+                approved: recap.byVerification.approved ?? 0,
+                rejected: recap.byVerification.rejected ?? 0,
+              }}
+              byProject={recap.byProject}
+              generatedAt={now.toISOString()}
+            />
             <ActionButton as="link" href="#antrean-verifikasi" variant="primary">
               <IconBadge size={16} />
               Buka Antrean Verifikasi

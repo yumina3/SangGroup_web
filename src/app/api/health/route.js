@@ -4,7 +4,7 @@ import { getDb, isDatabaseConfigured } from "@/lib/db/client";
 import { withRoute } from "@/lib/http/api";
 import { isPushConfigured } from "@/lib/push/web-push";
 import { isQueueConfigured } from "@/lib/queue/notifications";
-import { isStorageConfigured } from "@/lib/storage/supabase-storage";
+import { storageMode } from "@/lib/storage/supabase-storage";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const GET = withRoute(async () => {
@@ -26,7 +26,9 @@ export const GET = withRoute(async () => {
       checks: {
         database,
         auth: isSupabaseConfigured() ? "configured" : "not_configured",
-        storage: isStorageConfigured() ? "configured" : "not_configured",
+        // "local" = foto disimpan di public/uploads (mode praktik) dan tetap
+        // bisa diunggah; "configured" = Supabase Storage aktif.
+        storage: storageMode(),
         queue: isQueueConfigured() ? "configured" : "not_configured",
         push: isPushConfigured() ? "configured" : "not_configured",
       },

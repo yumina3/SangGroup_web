@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-label="Rumah Tipe 72">
+  <rect width="1200" height="800" fill="#f2f6f3"/>
+  <circle cx="980" cy="150" r="70" fill="#c5a869" opacity="0.35"/>
+  <path d="M0 640 L1200 640 L1200 800 L0 800 Z" fill="#d8e2da"/>
+  <path d="M120 640 L120 400 L600 220 L1080 400 L1080 640 Z" fill="#ffffff" opacity="0.9"/>
+  <path d="M120 400 L600 220 L1080 400" fill="none" stroke="#41896b" stroke-width="18" stroke-linejoin="round"/>
+  <rect x="320" y="470" width="180" height="170" fill="#41896b" opacity="0.18"/>
+  <rect x="700" y="470" width="180" height="170" fill="#41896b" opacity="0.18"/>
+  <rect x="560" y="500" width="80" height="140" fill="#41896b" opacity="0.35"/>
+  <text x="600" y="745" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="46" font-weight="700" fill="#41896b">Rumah Tipe 72</text>
+  <text x="600" y="790" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="24" letter-spacing="3" fill="#41896b" opacity="0.65">SANG GROUP</text>
+</svg>

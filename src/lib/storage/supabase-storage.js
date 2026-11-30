@@ -3,6 +3,12 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { AppError, ERROR_CODES } from "@/lib/errors";
+import {
+  deleteLocalImage,
+  isLocalPath,
+  localPublicUrl,
+  writeLocalImage,
+} from "@/lib/storage/local-storage";
 import { getSupabaseAdmin, isServiceRoleConfigured } from "@/lib/supabase/admin";
 
 /**
@@ -10,6 +16,10 @@ import { getSupabaseAdmin, isServiceRoleConfigured } from "@/lib/supabase/admin"
  *
  * Bucket bersifat publik untuk foto katalog (FR-47); tabel hanya menyimpan
  * `storage_path`, bukan isi berkas/Base64.
+ *
+ * Bila `SUPABASE_SERVICE_ROLE_KEY` belum diisi (mode praktik), berkas ditulis
+ * ke `public/uploads` lewat `local-storage.js` sehingga alur unggah tetap
+ * dapat dipakai tanpa kunci layanan.
  */
 
 export const IMAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || "property_images";
@@ -27,9 +37,21 @@ export function isStorageConfigured() {
   return isServiceRoleConfigured();
 }
 
+/** Penyimpanan lokal selalu tersedia sebagai cadangan mode praktik. */
+export function isStorageAvailable() {
+  return true;
+}
+
+/** "supabase" bila kunci layanan ada, selain itu "local". */
+export function storageMode() {
+  return isServiceRoleConfigured() ? "supabase" : "local";
+}
+
 /** URL publik untuk foto katalog. */
 export function publicImageUrl(storagePath) {
-  if (!storagePath || !isStorageConfigured()) return null;
+  if (!storagePath) return null;
+  if (isLocalPath(storagePath)) return localPublicUrl(storagePath);
+  if (!isStorageConfigured()) return null;
   const { data } = getSupabaseAdmin().storage.from(IMAGE_BUCKET).getPublicUrl(storagePath);
   return data.publicUrl;
 }
@@ -53,11 +75,8 @@ export function validateImageFile({ contentType, sizeBytes }) {
 /** @param {{ propertyId: string, contentType: string, buffer: Buffer }} input */
 export async function uploadPropertyImage({ propertyId, contentType, buffer }) {
   if (!isStorageConfigured()) {
-    throw new AppError(
-      ERROR_CODES.NOT_CONFIGURED,
-      "Supabase Storage belum dikonfigurasi (SUPABASE_SERVICE_ROLE_KEY).",
-      { status: 503 },
-    );
+    // Mode praktik: simpan di public/uploads agar unggah tetap berjalan.
+    return writeLocalImage({ propertyId, contentType, buffer });
   }
 
   const extension = EXTENSION[contentType] ?? "bin";
@@ -78,7 +97,9 @@ export async function uploadPropertyImage({ propertyId, contentType, buffer }) {
 }
 
 export async function deletePropertyImageFile(storagePath) {
-  if (!storagePath || !isStorageConfigured()) return false;
+  if (!storagePath) return false;
+  if (isLocalPath(storagePath)) return deleteLocalImage(storagePath);
+  if (!isStorageConfigured()) return false;
   const { error } = await getSupabaseAdmin().storage.from(IMAGE_BUCKET).remove([storagePath]);
   return !error;
 }

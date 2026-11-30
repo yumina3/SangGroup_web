@@ -50,8 +50,8 @@ const SCORE_TONE = {
  * sempit tabel menggulir di dalam kontainernya dan panel detail turun ke
  * bawah (SRS-D-07).
  *
- * Data berasal dari `getAgentContacts()` (demo internal). Ekspor CSV dibuat
- * di browser dari baris yang sedang tampil, tanpa mengirim data ke server.
+ * Data berasal dari `getAgentContacts()` yang membaca pengajuan milik agen
+ * yang sedang login. Ekspor CSV dibuat di browser dari baris yang tampil.
  */
 export default function ContactsWorkspace({ contacts, initialContactId, syncLabel }) {
   const toast = useToast();
@@ -158,9 +158,9 @@ export default function ContactsWorkspace({ contacts, initialContactId, syncLabe
         }
       />
 
-      <InfoNotice title="Data kontak masih demo internal">
-        Daftar ini berasal dari data contoh dashboard. Saat database tersambung, kontak akan diambil
-        dari pengajuan dan percakapan milik agen yang sedang login.
+      <InfoNotice tone="info" title="Kontak berasal dari pengajuan masuk">
+        Daftar ini dibentuk dari pengajuan (kunjungan dan minat beli) atas listing milik agen yang
+        sedang login. Bila belum ada pengajuan, daftar memang masih kosong.
       </InfoNotice>
 
       <div className="flex flex-col gap-3 rounded-dash border border-ag-line bg-white p-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] lg:flex-row lg:items-center lg:justify-between">

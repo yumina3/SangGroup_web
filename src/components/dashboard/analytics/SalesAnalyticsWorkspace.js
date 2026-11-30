@@ -139,9 +139,9 @@ export default function SalesAnalyticsWorkspace({ datasets }) {
         }
       />
 
-      <InfoNotice title="Data analitik masih demo internal">
-        Ringkasan, grafik, dan tabel di halaman ini memakai satu sumber data contoh yang saling
-        konsisten. Ekspor CSV dibuat di browser dan tidak mengirim data ke server.
+      <InfoNotice tone="info" title="Angka dihitung dari data pengajuan dan listing">
+        Ringkasan, grafik, dan tabel memakai pengajuan serta listing milik agen yang sedang login.
+        Ekspor CSV dibuat di browser dan tidak mengirim data ke server.
       </InfoNotice>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -469,8 +469,7 @@ export default function SalesAnalyticsWorkspace({ datasets }) {
             </div>
 
             <p className="rounded-lg border border-ag-line bg-ag-surface-low/60 px-3 py-2 text-[11px] leading-relaxed text-ag-slate-secondary">
-              Angka ini berasal dari data demo. Saat database tersambung, detail akan dihitung dari
-              pengajuan dan jadwal kunjungan properti yang sama.
+              Angka ini dihitung dari pengajuan dan jadwal kunjungan atas listing yang sama.
             </p>
           </div>
         ) : null}

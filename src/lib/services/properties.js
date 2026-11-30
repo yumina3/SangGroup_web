@@ -847,6 +847,8 @@ export async function listRecapProperties({
     price: Number(property.price),
     businessStatus: property.businessStatus,
     verificationStatus: property.verificationStatus,
+    // ISO string agar aman melintasi batas Server → Client Component.
+    createdAt: property.createdAt.toISOString(),
     imageUrl: property.images[0] ? publicImageUrl(property.images[0].storagePath) : null,
   }));
 

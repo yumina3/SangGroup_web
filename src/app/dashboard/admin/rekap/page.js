@@ -61,6 +61,7 @@ export default async function AdminPropertyRecapPage({ searchParams }) {
         price: Number(property.price),
       }))}
       period={period}
+      generatedAt={new Date().toISOString()}
     />
   );
 }
