@@ -377,7 +377,10 @@ export async function listBuyerInquiries(buyerId, { page = 1, pageSize = 20 } = 
   const db = getDb();
   const where = { buyerId };
 
-  const [total, rows] = await db.$transaction([
+  // Daftar + hitungan dibaca paralel, bukan `$transaction([...])`: transaksi
+  // interaktif di pooler Supabase sering melewati batas 5 detik (P2028),
+  // sementara pembacaan halaman tidak perlu atomik.
+  const [total, rows] = await Promise.all([
     db.propertyInquiry.count({ where }),
     db.propertyInquiry.findMany({
       where,
@@ -414,7 +417,7 @@ export async function listAgentInquiries(
     ...(inquiryType ? { inquiryType } : {}),
   };
 
-  const [total, rows] = await db.$transaction([
+  const [total, rows] = await Promise.all([
     db.propertyInquiry.count({ where }),
     db.propertyInquiry.findMany({
       where,
@@ -450,7 +453,7 @@ export async function listAllInquiries({
     ...(status ? { status } : {}),
     ...(assignment === "unassigned" ? { assignedById: null } : {}),
   };
-  const [total, rows] = await db.$transaction([
+  const [total, rows] = await Promise.all([
     db.propertyInquiry.count({ where }),
     db.propertyInquiry.findMany({
       where,

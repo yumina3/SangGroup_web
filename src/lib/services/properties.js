@@ -206,7 +206,7 @@ export async function listPublicProperties({
       : {}),
   };
 
-  const [total, rows] = await db.$transaction([
+  const [total, rows] = await Promise.all([
     db.property.count({ where }),
     db.property.findMany({
       where,
@@ -258,7 +258,7 @@ export async function listAgentProperties(
       : {}),
   };
 
-  const [total, rows] = await db.$transaction([
+  const [total, rows] = await Promise.all([
     db.property.count({ where }),
     db.property.findMany({
       where,
@@ -520,7 +520,7 @@ export async function listAdminProperties({
     ...(businessStatus ? { businessStatus } : {}),
   };
 
-  const [total, rows] = await db.$transaction([
+  const [total, rows] = await Promise.all([
     db.property.count({ where }),
     db.property.findMany({
       where,

@@ -87,7 +87,9 @@ export async function listNotifications(userId, { page = 1, pageSize = 20, unrea
   const db = getDb();
   const where = { userId, ...(unreadOnly ? { readAt: null } : {}) };
 
-  const [rows, total, unread] = await db.$transaction([
+  // Paralel, bukan `$transaction([...])` (lihat getAdminRecap): pembacaan
+  // halaman tidak perlu atomik dan tidak boleh menabrak batas transaksi 5 detik.
+  const [rows, total, unread] = await Promise.all([
     db.notification.findMany({
       where,
       orderBy: { createdAt: "desc" },

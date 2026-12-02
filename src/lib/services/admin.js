@@ -20,7 +20,7 @@ export async function listUsers({ role = "", q = "", page = 1, pageSize = 20 } =
     ...(q ? { fullName: { contains: q, mode: "insensitive" } } : {}),
   };
 
-  const [total, rows] = await db.$transaction([
+  const [total, rows] = await Promise.all([
     db.profile.count({ where }),
     db.profile.findMany({
       where,
