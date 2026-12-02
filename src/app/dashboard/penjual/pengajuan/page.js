@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 
-import InfoNotice from "@/components/dashboard/InfoNotice";
 import InquiryBoard from "@/components/dashboard/inquiry/InquiryBoard";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { getAgentDashboard } from "@/lib/dashboard/agent-data";
@@ -76,7 +75,7 @@ async function InquiriesContent({ searchParams }) {
       <PageHeader
         eyebrow={["Portal Agen", formatLongDate(new Date())]}
         title="Pengajuan Masuk"
-        description="Permintaan kunjungan dan minat beli dari calon pembeli atas listing Anda. Tanggapi dengan catatan agar pembeli tahu langkah berikutnya."
+        description="Permintaan kunjungan dan minat beli yang ditugaskan kepada Anda. Terima pengajuan untuk membuka kontak pembeli, lalu tindak lanjuti dengan catatan."
         meta={
           <span>
             <strong className="font-semibold text-ag-slate">{pendingCount}</strong> pengajuan belum
@@ -85,12 +84,6 @@ async function InquiriesContent({ searchParams }) {
           </span>
         }
       />
-
-      <InfoNotice title="Pratinjau tindak lanjut (belum tersimpan)">
-        Perubahan status pengajuan tampil sebagai pratinjau di layar ini dan belum tercatat di log
-        (SRS-F-SEL-10). Aturan tetap ditegakkan: hanya transisi yang sah, catatan wajib diisi, dan
-        jadwal ulang harus tanggal mendatang.
-      </InfoNotice>
 
       <div className="flex flex-col gap-3 border-b border-ag-line sm:flex-row sm:items-end sm:justify-between">
         <nav aria-label="Filter pengajuan" className="-mb-px flex gap-5 overflow-x-auto">

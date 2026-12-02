@@ -290,9 +290,19 @@ export default function PropertyForm({ mode = "create", property = null }) {
           role="status"
           className="rounded-dash border border-amber-200 bg-amber-50 px-4 py-3 text-[12.5px] leading-relaxed text-amber-800 xl:col-span-12"
         >
-          <strong className="font-semibold">Listing sedang menunggu verifikasi admin.</strong> Data
-          dikunci sementara agar antrean verifikasi tidak berubah. Setelah admin memutuskan, Anda bisa
-          mengubah atau mengirim ulang listing ini.
+          {property?.listingStatus === "HIDDEN" ? (
+            <>
+              <strong className="font-semibold">Listing disembunyikan admin.</strong> Data dikunci
+              karena listing sedang tidak tayang di katalog. Hubungi admin untuk menampilkannya
+              kembali setelah perbaikan.
+            </>
+          ) : (
+            <>
+              <strong className="font-semibold">Listing sedang menunggu verifikasi admin.</strong>{" "}
+              Data dikunci sementara agar antrean verifikasi tidak berubah. Setelah admin memutuskan,
+              Anda bisa mengubah atau mengirim ulang listing ini.
+            </>
+          )}
         </p>
       ) : null}
 
@@ -568,7 +578,7 @@ export default function PropertyForm({ mode = "create", property = null }) {
             <StatusStep
               active={property?.listingStatus === "HIDDEN"}
               title="Disembunyikan"
-              description="Listing tidak tayang; kirim untuk verifikasi agar tampil kembali."
+              description="Listing tidak tayang; hanya admin yang dapat menampilkannya kembali."
             />
           </ol>
         </Panel>

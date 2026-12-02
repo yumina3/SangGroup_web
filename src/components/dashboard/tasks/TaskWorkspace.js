@@ -6,7 +6,6 @@ import PageHeader from "@/components/dashboard/PageHeader";
 import StatCard from "@/components/dashboard/StatCard";
 import StatusBadge from "@/components/dashboard/StatusBadge";
 import {
-  IconAlert,
   IconArrowRight,
   IconCalendar,
   IconCheckCircle,
@@ -93,32 +92,24 @@ export default function TaskWorkspace({ tasks, counts, todayLabel }) {
           value={counts.today}
           unit="tugas"
           footnote="Termasuk tugas yang sudah melewati tenggat."
-          icon={<IconClock size={17} />}
-          tone="forest"
         />
         <StatCard
           label="Terlambat"
           value={counts.overdue}
           unit="tugas"
           footnote="Tenggat lewat dan belum ditandai selesai."
-          icon={<IconAlert size={17} />}
-          tone="danger"
         />
         <StatCard
           label="Mendatang minggu ini"
           value={counts.upcomingWeek}
           unit="tugas"
           footnote="Jadwal dalam tujuh hari ke depan."
-          icon={<IconCalendar size={17} />}
-          tone="neutral"
         />
         <StatCard
           label="Selesai bulan ini"
           value={counts.doneThisMonth}
           unit="tugas"
           footnote="Tercatat selesai pada bulan berjalan."
-          icon={<IconCheckCircle size={17} />}
-          tone="forest"
         />
       </div>
 

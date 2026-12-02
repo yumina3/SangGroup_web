@@ -7,11 +7,9 @@ import { saveCategoryAction } from "@/app/admin/actions";
 import SummaryCard from "@/components/admin/SummaryCard";
 import ActionButton from "@/components/dashboard/ActionButton";
 import Modal from "@/components/dashboard/Modal";
+import PageHeader from "@/components/dashboard/PageHeader";
 import { useToast } from "@/components/dashboard/Toast";
 import {
-  IconBuilding,
-  IconCheckCircle,
-  IconList,
   IconPlus,
   IconSearch,
   IconSliders,
@@ -178,49 +176,37 @@ export default function CategoryManager({ categories }) {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[24px] font-bold leading-tight tracking-tight text-ag-slate md:text-[26px]">
-              Kategori
-            </h1>
-            <span className="rounded-lg bg-ag-surface-low px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ag-forest">
-              Master Data
-            </span>
-          </div>
-          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-ag-slate-secondary">
-            Kelola tipe properti yang dipakai pada listing SANG Group Semarang.
-          </p>
-        </div>
-
-        <ActionButton variant="primary" onClick={openCreate}>
-          <IconPlus size={18} />
-          Tambah Kategori
-        </ActionButton>
-      </header>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow={["Portal Admin", "Kategori"]}
+        title="Kategori"
+        description="Kelola tipe properti yang dipakai pada listing SANG Group Semarang."
+        actions={
+          <ActionButton variant="primary" onClick={openCreate}>
+            <IconPlus size={18} />
+            Tambah Kategori
+          </ActionButton>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <SummaryCard
           label="Total Kategori"
           value={categories.length}
           unit="Tipe Properti"
-          icon={<IconBuilding size={20} />}
-          tone="forest"
+          footnote="Termasuk kategori yang diarsipkan."
         />
         <SummaryCard
           label="Kategori Aktif"
           value={activeCategories.length}
           unit="Tipe Properti"
-          icon={<IconCheckCircle size={20} />}
-          tone="available"
+          footnote="Tersedia saat agen membuat listing."
         />
         <SummaryCard
           label="Listing Terkait"
           value={totalListings}
           unit="Listing"
-          icon={<IconList size={20} />}
-          tone="gold"
+          footnote="Listing yang memakai kategori ini."
         />
       </div>
 
@@ -463,24 +449,16 @@ export default function CategoryManager({ categories }) {
       </section>
 
       <aside className="flex flex-col gap-5 rounded-dash bg-ag-surface-low p-5 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-start gap-4">
-          <span
-            aria-hidden="true"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ag-forest text-ag-gold-base"
-          >
-            <IconCheckCircle size={22} />
-          </span>
-          <div>
-            <h2 className="text-[14px] font-bold text-ag-slate">
-              Aturan Relasi &amp; Integritas Master Data
-            </h2>
-            <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-ag-slate-secondary">
-              Kategori yang sudah terhubung dengan listing tidak dapat dihapus
-              untuk menjaga konsistensi data dan riwayat pemesanan. Gunakan
-              tombol <strong className="font-semibold text-ag-slate">Arsipkan</strong>{" "}
-              agar kategori tidak lagi muncul di katalog publik.
-            </p>
-          </div>
+        <div>
+          <h2 className="text-[14px] font-bold text-ag-slate">
+            Aturan Relasi &amp; Integritas Master Data
+          </h2>
+          <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-ag-slate-secondary">
+            Kategori yang sudah terhubung dengan listing tidak dapat dihapus
+            untuk menjaga konsistensi data dan riwayat pemesanan. Gunakan
+            tombol <strong className="font-semibold text-ag-slate">Arsipkan</strong>{" "}
+            agar kategori tidak lagi muncul di katalog publik.
+          </p>
         </div>
         <p className="shrink-0 text-[11.5px] text-ag-slate-secondary">
           Status Sistem:{" "}

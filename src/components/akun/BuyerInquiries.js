@@ -71,6 +71,15 @@ export default function BuyerInquiries({ items }) {
                 {inquiry.message ? (
                   <p className="mt-1 text-[12px] italic text-ag-slate-muted">“{inquiry.message}”</p>
                 ) : null}
+                {inquiry.assignment?.agentName ? (
+                  <p className="mt-1 text-[12px] font-medium text-ag-slate-secondary">
+                    Agen: {inquiry.assignment.agentName}
+                  </p>
+                ) : inquiry.status === "menunggu" ? (
+                  <p className="mt-1 text-[12px] text-ag-slate-muted">
+                    Sedang ditangani agen kami.
+                  </p>
+                ) : null}
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-full bg-ag-surface-low px-2.5 py-1 text-[11px] font-semibold text-ag-slate-secondary">

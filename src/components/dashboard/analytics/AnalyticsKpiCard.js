@@ -51,7 +51,9 @@ export default function AnalyticsKpiCard({
   icon = "chart",
   uppercaseLabel = false,
 }) {
-  const Icon = ICONS[icon] ?? IconChart;
+  // `icon={null}` mematikan kotak ikon sepenuhnya; halaman Analitik Penjualan
+  // dan Kinerja Agen memakainya supaya kartu tenang seperti halaman lain.
+  const Icon = icon === null ? null : ICONS[icon] ?? IconChart;
   const NoteIcon = ICONS[noteIcon] ?? null;
 
   return (
@@ -64,14 +66,16 @@ export default function AnalyticsKpiCard({
         >
           {label}
         </p>
-        <span
-          aria-hidden="true"
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
-            ICON_TONE[icon] ?? "bg-ag-surface-low text-ag-forest"
-          }`}
-        >
-          <Icon size={19} />
-        </span>
+        {Icon ? (
+          <span
+            aria-hidden="true"
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+              ICON_TONE[icon] ?? "bg-ag-surface-low text-ag-forest"
+            }`}
+          >
+            <Icon size={19} />
+          </span>
+        ) : null}
       </div>
 
       <div className="mt-4">

@@ -236,17 +236,15 @@ export default function AboutPage() {
             </p>
           </div>
 
-          <ul className="mx-auto flex max-w-6xl flex-wrap items-end justify-center gap-5 py-8 lg:flex-nowrap">
-            {TEAM.members.map((member, index) => {
-              const featured = index === 2;
+          {/* Limabidang sejajar: tidak ada kartu yang ditinggikan, membesar,
+              atau membawa border lebih tebal. Efek besar diterapkan saat kartu
+              diklik (:active) dan digabung dengan hover untuk pengguna tetikus. */}
+          <ul className="mx-auto flex max-w-6xl flex-wrap items-stretch justify-center gap-5 py-8 lg:flex-nowrap">
+            {TEAM.members.map((member) => {
               return (
                 <li
                   key={member.name}
-                  className={`group relative flex h-[440px] w-[260px] shrink-0 flex-col overflow-hidden rounded-[32px] border bg-[#09281F] shadow-2xl transition-all duration-500 hover:-translate-y-3 ${
-                    featured
-                      ? "z-20 h-[480px] w-[270px] border-2 border-[#c5a869] sm:w-[280px] lg:w-[235px]"
-                      : "border-[#c5a869]/40 hover:border-[#c5a869] sm:w-[270px] lg:w-[220px]"
-                  }`}
+                  className="group relative flex h-[440px] w-[260px] shrink-0 origin-center flex-col overflow-hidden rounded-[32px] border border-[#c5a869]/40 bg-[#09281F] shadow-2xl transition-transform duration-300 ease-out hover:border-[#c5a869] hover:scale-105 active:scale-105 active:border-[#c5a869] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 lg:w-[220px]"
                 >
                   <div className="relative h-[310px] w-full overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}

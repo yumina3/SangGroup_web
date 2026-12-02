@@ -179,7 +179,9 @@ export default function DealDrawer({
                   <IconPhone size={15} />
                   Nomor kontak
                 </dt>
-                <dd className="truncate font-semibold text-ag-slate">{inquiry.buyer.phone}</dd>
+                <dd className="truncate font-semibold text-ag-slate">
+                  {inquiry.contactLocked ? "Terkunci — terima pengajuan" : inquiry.buyer.phone || "—"}
+                </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="flex items-center gap-1.5 text-ag-slate-muted">

@@ -6,13 +6,14 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { isAppError } from "@/lib/errors";
 import { createStaffUser, updateUser } from "@/lib/services/admin";
 import { createCategory, updateCategory } from "@/lib/services/categories";
-import { updateInquiryStatus } from "@/lib/services/inquiries";
+import { updateInquiryStatus, reassignInquiry } from "@/lib/services/inquiries";
 import { createProject, updateProject } from "@/lib/services/projects";
-import { verifyProperty } from "@/lib/services/properties";
+import { moderateProperty, verifyProperty } from "@/lib/services/properties";
 import {
   categorySchema,
   categoryUpdateSchema,
   inquiryStatusSchema,
+  moderationSchema,
   projectSchema,
   projectUpdateSchema,
   staffCreateSchema,
@@ -53,6 +54,41 @@ export async function verifyPropertyAction(propertyId, decision, note = "") {
     return { ok: true };
   } catch (error) {
     if (isAppError(error)) return { ok: false, formError: error.message };
+    throw error;
+  }
+}
+
+/** Sembunyikan/tampilkan kembali listing (SRS-F-ADM-06). */
+export async function moderatePropertyAction(propertyId, input) {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, formError: "Hanya admin yang boleh memoderasi listing." };
+
+  const parsed = moderationSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      formError: parsed.error.issues[0]?.message ?? "Tindakan moderasi tidak valid.",
+      fieldErrors: toFieldErrors(parsed.error),
+    };
+  }
+
+  try {
+    const result = await moderateProperty(user.id, propertyId, parsed.data);
+    revalidatePath("/dashboard/admin/moderasi");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/admin/properti");
+    revalidatePath("/admin");
+    revalidatePath("/dashboard/penjual/properti");
+    revalidatePath(`/dashboard/penjual/properti/${propertyId}/ubah`);
+    return { ok: true, result };
+  } catch (error) {
+    if (isAppError(error)) {
+      return {
+        ok: false,
+        formError: error.message,
+        fieldErrors: error.fieldErrors ?? {},
+      };
+    }
     throw error;
   }
 }
@@ -197,6 +233,25 @@ export async function updateInquiryStatusAction(inquiryId, input) {
     return { ok: true };
   } catch (error) {
     if (isAppError(error)) return { ok: false, formError: error.message };
+    throw error;
+  }
+}
+
+/** Admin memindahkan pengajuan ke agen lain (round-robin manual). */
+export async function reassignInquiryAction(inquiryId, { agentId, note } = {}) {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, formError: "Hanya admin." };
+
+  try {
+    await reassignInquiry(user, inquiryId, { agentId, note });
+    revalidatePath("/admin/pengajuan");
+    revalidatePath("/dashboard/penjual/pengajuan");
+    revalidatePath("/admin");
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) {
+      return { ok: false, formError: error.message, fieldErrors: error.fieldErrors ?? {} };
+    }
     throw error;
   }
 }

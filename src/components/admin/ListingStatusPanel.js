@@ -19,6 +19,12 @@ const SEGMENTS = [
     color: "bg-red-500",
     dot: "bg-red-500",
   },
+  {
+    key: "hidden",
+    label: "Disembunyikan",
+    color: "bg-slate-400",
+    dot: "bg-slate-400",
+  },
 ];
 
 /**

@@ -1,12 +1,12 @@
-import { SELLER_INQUIRY_ACTIONS } from "@/lib/dashboard/status-labels";
+import { SELLER_INQUIRY_ACTIONS } from "./status-labels.js";
 
 /**
  * Aturan tindak lanjut pengajuan penjual.
  *
  * Semua perubahan status pengajuan harus punya alasan tertulis (SRS-F-SEL-10),
  * dan tindakan yang menjadwalkan ulang wajib menyebut tanggal kunjungan baru.
- * Aturan ini dipakai dialog penjual sekarang, dan dipakai ulang oleh Server
- * Action saat penyimpanan disambungkan agar klien dan server sepakat.
+ * Aturan ini dipakai dialog penjual dan Server Action agar klien dan server
+ * memakai sumber kebenaran yang sama.
  */
 
 export const FOLLOW_UP_NOTE_MAX = 280;

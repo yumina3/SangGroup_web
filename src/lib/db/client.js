@@ -64,14 +64,31 @@ function statementTag() {
  */
 function createPool() {
   if (!globalForPrisma.__sangPgPool) {
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+    const pool = new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      // Pooler Supabase menutup koneksi idle; batas waktu singkat mencegah
+      // permintaan memakai socket basi.
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+    });
+
     // Tanpa listener `error`, koneksi idle yang putus bisa mematikan proses.
+    // Selain dicatat, pool dibuang supaya permintaan berikutnya membuka pool
+    // baru: pooler yang sedang tidak bisa dijangkau tidak membuat seluruh
+    // proses terus gagal karena memakai socket basi.
     pool.on("error", (error) => {
       logger.warn(
-        { event: "db.pool_idle_error", err: error?.message },
+        { event: "db.pool_idle_error", err: error?.message, code: error?.code },
         "Koneksi idle PostgreSQL terputus",
       );
+      if (globalForPrisma.__sangPgPool === pool) {
+        globalForPrisma.__sangPgPool = null;
+        // Prisma Client di-cache terpisah dan memegang adapter lama; buang juga
+        // agar `getDb()` berikutnya memasang adapter dengan pool yang baru.
+        globalForPrisma.__sangPrisma = null;
+      }
     });
+
     globalForPrisma.__sangPgPool = pool;
   }
 

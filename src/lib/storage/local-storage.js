@@ -39,20 +39,31 @@ export function localPublicUrl(storagePath) {
 }
 
 /**
- * Tulis berkas ke `public/uploads/properties/<propertyId>/<uuid>.<ext>`.
+ * Tulis berkas ke `public/uploads/<folder>/<id>/<uuid>.<ext>`.
  * Mengembalikan path relatif terhadap `public/`.
  */
-export async function writeLocalImage({ propertyId, contentType, buffer }) {
+export async function writeLocalImageTo(folder, id, contentType, buffer) {
   const extension = EXTENSION[contentType] ?? "bin";
   const filename = `${randomUUID()}.${extension}`;
-  const relativePath = `${LOCAL_UPLOAD_ROOT}/properties/${propertyId}/${filename}`;
-  const absoluteDir = path.join(process.cwd(), "public", LOCAL_UPLOAD_ROOT, "properties", propertyId);
+  const relativePath = `${LOCAL_UPLOAD_ROOT}/${folder}/${id}/${filename}`;
+  const absoluteDir = path.join(
+    process.cwd(),
+    "public",
+    LOCAL_UPLOAD_ROOT,
+    folder,
+    id,
+  );
   const absolutePath = path.join(process.cwd(), "public", ...relativePath.split("/"));
 
   await mkdir(absoluteDir, { recursive: true });
   await writeFile(absolutePath, buffer);
 
   return relativePath;
+}
+
+/** Foto properti (jalur lama, dipertahankan untuk pemanggil yang sudah ada). */
+export async function writeLocalImage({ propertyId, contentType, buffer }) {
+  return writeLocalImageTo("properties", propertyId, contentType, buffer);
 }
 
 /** Hapus berkas lokal. Diam-diam gagal bila berkas sudah tidak ada. */

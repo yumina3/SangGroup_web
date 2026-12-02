@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/lib/db/client";
+import { RESPONSE_WINDOW_MS } from "@/lib/domain/inquiry-assignment";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { logger } from "@/lib/logging/logger";
 import { enqueueAll, NOTIFICATION_TYPES } from "@/lib/services/notifications";
@@ -26,6 +27,7 @@ const LISTING_INCLUDE = {
   project: { select: { id: true, name: true, slug: true, address: true } },
   category: { select: { id: true, name: true, slug: true } },
   owner: { select: { id: true, fullName: true } },
+  moderator: { select: { id: true, fullName: true } },
   images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
 };
 
@@ -86,6 +88,9 @@ function serializeAgentProperty(property) {
     ...serializePublicProperty(property),
     owner: property.owner,
     verificationNote: property.verificationNote,
+    moderationNote: property.moderationNote ?? null,
+    moderatedAt: property.moderatedAt?.toISOString() ?? null,
+    moderatedBy: property.moderator?.fullName ?? null,
     verifiedAt: property.verifiedAt?.toISOString() ?? null,
   };
 }
@@ -356,6 +361,13 @@ export async function updateProperty(agentId, propertyId, input) {
   if (!current) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
   }
+  if (current.verificationStatus === "hidden") {
+    throw new AppError(
+      ERROR_CODES.CONFLICT,
+      "Listing ini disembunyikan admin. Hubungi admin untuk menampilkannya kembali.",
+      { status: 409 },
+    );
+  }
 
   const data = propertyWriteData(input);
 
@@ -402,6 +414,13 @@ export async function resubmitProperty(agentId, propertyId) {
   }
   if (current.verificationStatus === "approved") {
     throw new AppError(ERROR_CODES.CONFLICT, "Listing ini sudah disetujui.", { status: 409 });
+  }
+  if (current.verificationStatus === "hidden") {
+    throw new AppError(
+      ERROR_CODES.CONFLICT,
+      "Listing ini disembunyikan admin dan hanya admin yang dapat menampilkannya kembali.",
+      { status: 409 },
+    );
   }
 
   await db.property.update({
@@ -668,10 +687,182 @@ export async function getAdminRecap() {
   };
 }
 
+const MODERATION_STATUSES = ["approved", "hidden"];
+
+/**
+ * Daftar listing untuk layar Moderasi Data (SRS-F-ADM-06).
+ *
+ * Hanya listing yang sudah tayang (approved) atau sedang disembunyikan
+ * (hidden) yang relevan; listing pending tetap ditangani di antrean
+ * verifikasi. Data moderasi ikut disertakan agar tabel bisa menampilkan
+ * alasan dan waktu tindakan terakhir.
+ */
+export async function listModerationProperties() {
+  const db = getDb();
+  const rows = await db.property.findMany({
+    where: { verificationStatus: { in: MODERATION_STATUSES } },
+    orderBy: [{ moderatedAt: "desc" }, { updatedAt: "desc" }],
+    include: {
+      ...CARD_INCLUDE,
+      owner: { select: { id: true, fullName: true } },
+      moderator: { select: { id: true, fullName: true } },
+    },
+  });
+
+  return rows.map((property) => ({
+    id: property.id,
+    title: property.title,
+    slug: property.slug,
+    unit: property.unit ?? "",
+    cluster: property.project?.name ?? "—",
+    category: property.category?.name ?? "—",
+    agent: property.owner?.fullName ?? "—",
+    price: Number(property.price),
+    businessStatus: property.businessStatus,
+    verificationStatus: property.verificationStatus,
+    moderationNote: property.moderationNote ?? null,
+    moderatedAt: property.moderatedAt?.toISOString() ?? null,
+    moderatedBy: property.moderator?.fullName ?? null,
+    createdAt: property.createdAt.toISOString(),
+    updatedAt: property.updatedAt.toISOString(),
+    imageUrl: property.images[0] ? publicImageUrl(property.images[0].storagePath) : null,
+  }));
+}
+
+const MODERATION_ACTIONS = {
+  hide: {
+    from: "approved",
+    to: "hidden",
+    type: NOTIFICATION_TYPES.PROPERTY_HIDDEN,
+    title: "Listing Anda disembunyikan admin",
+  },
+  restore: {
+    from: "hidden",
+    to: "approved",
+    type: NOTIFICATION_TYPES.PROPERTY_RESTORED,
+    title: "Listing Anda tayang kembali",
+  },
+};
+
+/**
+ * Sembunyikan listing tayang atau tampilkan kembali listing tersembunyi
+ * (SRS-F-ADM-06).
+ *
+ * Setiap tindakan menulis satu baris audit `property_moderation_logs` dan
+ * mengirim notifikasi ke pemilik listing. Alasan wajib saat menyembunyikan
+ * agar agen tahu apa yang harus diperbaiki; saat menampilkan kembali alasan
+ * opsional dan dipakai sebagai catatan audit.
+ *
+ * @param {string} adminId
+ * @param {string} propertyId
+ * @param {{ action: "hide"|"restore", note?: string }} input
+ */
+export async function moderateProperty(adminId, propertyId, { action, note = "" }) {
+  const db = getDb();
+  const config = MODERATION_ACTIONS[action];
+  if (!config) {
+    throw new AppError(ERROR_CODES.VALIDATION, "Tindakan moderasi tidak dikenal.", {
+      status: 422,
+      fieldErrors: { action: "Pilih sembunyikan atau tampilkan kembali" },
+    });
+  }
+
+  const trimmed = String(note ?? "").trim();
+  if (action === "hide" && trimmed.length < 5) {
+    throw new AppError(ERROR_CODES.VALIDATION, "Alasan penyembunyian wajib diisi minimal 5 karakter.", {
+      status: 422,
+      fieldErrors: { note: "Alasan wajib diisi minimal 5 karakter" },
+    });
+  }
+  if (trimmed.length > 500) {
+    throw new AppError(ERROR_CODES.VALIDATION, "Alasan moderasi maksimal 500 karakter.", {
+      status: 422,
+      fieldErrors: { note: "Alasan maksimal 500 karakter" },
+    });
+  }
+
+  const property = await db.property.findUnique({
+    where: { id: propertyId },
+    select: { id: true, title: true, ownerId: true, verificationStatus: true },
+  });
+  if (!property) {
+    throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
+  }
+  if (property.verificationStatus !== config.from) {
+    throw new AppError(
+      ERROR_CODES.CONFLICT,
+      action === "hide"
+        ? "Hanya listing yang sedang tayang yang bisa disembunyikan."
+        : "Hanya listing yang disembunyikan yang bisa ditampilkan kembali.",
+      { status: 409 },
+    );
+  }
+
+  const logNote =
+    action === "hide" ? trimmed : trimmed || "Listing ditampilkan kembali oleh admin.";
+  const now = new Date();
+
+  const notificationId = await db.$transaction(async (tx) => {
+    const updated = await tx.property.updateMany({
+      where: { id: propertyId, verificationStatus: config.from },
+      data: {
+        verificationStatus: config.to,
+        moderationNote: action === "hide" ? trimmed : null,
+        moderatedById: adminId,
+        moderatedAt: now,
+      },
+    });
+    if (updated.count === 0) {
+      throw new AppError(ERROR_CODES.CONFLICT, "Listing sudah berubah. Muat ulang halaman.", {
+        status: 409,
+      });
+    }
+
+    await tx.propertyModerationLog.create({
+      data: { propertyId, adminId, action, note: logNote },
+    });
+
+    const notification = await tx.notification.create({
+      data: {
+        userId: property.ownerId,
+        type: config.type,
+        title: config.title,
+        body:
+          action === "hide"
+            ? `${property.title} disembunyikan dari katalog: ${trimmed}`
+            : `${property.title} sudah tayang kembali di katalog.`,
+        url: `/dashboard/penjual/properti/${propertyId}/ubah`,
+        dedupeKey: `property:${propertyId}:moderation:${action}:${now.getTime()}`,
+      },
+      select: { id: true },
+    });
+
+    return notification.id;
+  });
+
+  void enqueueAll([notificationId]).catch((error) => {
+    logger.warn(
+      {
+        event: "notification.enqueue_background_failed",
+        notificationId,
+        err: error?.message,
+      },
+      "Gagal memasukkan notifikasi ke antrean",
+    );
+  });
+
+  logger.info(
+    { event: "property.moderated", propertyId, action, adminId },
+    "Moderasi listing",
+  );
+
+  return { propertyId, action, verificationStatus: config.to };
+}
+
 // --- Rekap Properti (halaman admin) -------------------------------------
 
 const EMPTY_STATUS_COUNT = { tersedia: 0, dipesan: 0, terjual: 0 };
-const EMPTY_VERIFICATION_COUNT = { pending: 0, approved: 0, rejected: 0 };
+const EMPTY_VERIFICATION_COUNT = { pending: 0, approved: 0, rejected: 0, hidden: 0 };
 
 /**
  * Semua angka halaman Rekap Properti dalam satu query.
@@ -880,7 +1071,12 @@ export async function getEmailsByIds(ids) {
 
 // --- Adapter untuk UI dashboard lama (frontend SRS menyusul) ------------
 
-const LEGACY_LISTING = { pending: "PENDING", approved: "VERIFIED", rejected: "REJECTED" };
+const LEGACY_LISTING = {
+  pending: "PENDING",
+  approved: "VERIFIED",
+  rejected: "REJECTED",
+  hidden: "HIDDEN",
+};
 const LEGACY_SALE = { tersedia: "AVAILABLE", dipesan: "BOOKED", terjual: "SOLD" };
 
 function legacyProperty(property) {
@@ -910,6 +1106,9 @@ function legacyProperty(property) {
     listingStatus: LEGACY_LISTING[property.verificationStatus] ?? "PENDING",
     saleStatus: LEGACY_SALE[property.businessStatus] ?? "AVAILABLE",
     rejectionReason: property.verificationNote,
+    moderationNote: property.moderationNote ?? null,
+    moderatedAt: property.moderatedAt?.toISOString() ?? null,
+    moderatedBy: property.moderator?.fullName ?? null,
     activeInquiries: property._count?.inquiries ?? 0,
     primaryPhotoUrl: primary ? publicImageUrl(primary.storagePath) : null,
     version: 0,
@@ -929,6 +1128,10 @@ export async function getAgentProfileView(agentId) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Profil agen tidak ditemukan.", { status: 404 });
   }
   const emails = await getEmailsByIds([agentId]);
+  const avatarRows = await db.$queryRaw`
+    SELECT raw_user_meta_data->>'avatar_path' AS "avatarPath"
+    FROM auth.users WHERE id = ${agentId}::uuid LIMIT 1
+  `.catch(() => []);
 
   return {
     id: profile.id,
@@ -937,14 +1140,20 @@ export async function getAgentProfileView(agentId) {
     phone: profile.phone ?? "",
     agencyName: "SANG Group",
     agentCode: `AGT-${profile.id.slice(0, 8).toUpperCase()}`,
-    avatarUrl: null,
+    avatarUrl: avatarUrlFromPath(avatarRows[0]?.avatarPath),
   };
+}
+
+/** Path metadata avatar → URL publik yang bisa dirender <img>. */
+function avatarUrlFromPath(path) {
+  if (!path) return null;
+  return publicImageUrl(path);
 }
 
 /** Data dashboard versi lama; dipakai UI sampai halaman SRS selesai. */
 export async function getAgentDashboard(agentId) {
   const db = getDb();
-  const [profile, properties, inquiries] = await Promise.all([
+  const [profile, properties, inquiries, avatarRows] = await Promise.all([
     db.profile.findUnique({
       where: { id: agentId },
       select: { id: true, fullName: true, phone: true },
@@ -956,18 +1165,35 @@ export async function getAgentDashboard(agentId) {
       include: {
         project: true,
         category: true,
+        moderator: { select: { id: true, fullName: true } },
         images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
         _count: {
-          select: { inquiries: { where: { status: { in: ACTIVE_INQUIRY_STATUSES } } } },
+          select: {
+            inquiries: {
+              where: {
+                status: { in: ACTIVE_INQUIRY_STATUSES },
+                assignedById: agentId,
+              },
+            },
+          },
         },
       },
     }),
     db.propertyInquiry.findMany({
-      where: { property: { ownerId: agentId } },
+      where: { assignedById: agentId },
       orderBy: { createdAt: "desc" },
       take: 60,
       include: {
         buyer: { select: { id: true, fullName: true, phone: true } },
+        updates: {
+          where: {
+            note: { not: null },
+            NOT: { note: { startsWith: "[sistem]" } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { note: true },
+        },
         property: {
           select: {
             id: true,
@@ -979,6 +1205,12 @@ export async function getAgentDashboard(agentId) {
         },
       },
     }),
+    db
+      .$queryRaw`
+        SELECT raw_user_meta_data->>'avatar_path' AS "avatarPath"
+        FROM auth.users WHERE id = ${agentId}::uuid LIMIT 1
+      `
+      .catch(() => []),
   ]);
 
   if (!profile) {
@@ -1014,7 +1246,7 @@ export async function getAgentDashboard(agentId) {
       phone: profile.phone ?? "",
       agencyName: "SANG Group",
       agentCode: `AGT-${profile.id.slice(0, 8).toUpperCase()}`,
-      avatarUrl: null,
+      avatarUrl: avatarUrlFromPath(avatarRows[0]?.avatarPath),
     },
     summary,
     properties: legacyProperties,
@@ -1032,14 +1264,25 @@ export async function getAgentDashboard(agentId) {
           ditolak: "REJECTED",
         }[inquiry.status] ?? "PENDING",
       createdAt: inquiry.createdAt.toISOString(),
-      scheduledAt: null,
+      preferredAt: inquiry.preferredAt?.toISOString() ?? null,
+      scheduledAt: inquiry.scheduledAt?.toISOString() ?? null,
       message: inquiry.message,
       offerPrice: null,
-      sellerNote: null,
+      sellerNote: inquiry.updates?.[0]?.note ?? null,
+      /// Kontak pembeli terkunci sampai agen menerima pengajuan (K4).
+      contactLocked: inquiry.status === "menunggu",
+      assignment: {
+        source: inquiry.assignmentSource ?? null,
+        assignedAt: inquiry.assignedAt?.toISOString() ?? null,
+        claimedAt: inquiry.claimedAt?.toISOString() ?? null,
+        responseDueAt: inquiry.assignedAt
+          ? new Date(inquiry.assignedAt.getTime() + RESPONSE_WINDOW_MS).toISOString()
+          : null,
+      },
       buyer: {
         id: inquiry.buyer.id,
         name: inquiry.buyer.fullName,
-        phone: inquiry.buyer.phone ?? "",
+        phone: inquiry.status === "menunggu" ? "" : (inquiry.buyer.phone ?? ""),
         email: emails.get(inquiry.buyerId) ?? "",
       },
       property: {

@@ -1,9 +1,10 @@
 import Link from "next/link";
 
 /**
- * Wordmark brand. Dua varian sesuai dokumen desain:
- *  - `stacked` (default): "SANG GROUP" di atas "ESTATE SYSTEM", dipakai halaman auth.
- *  - `inline`: lambang segi berisi emas + "SANG GROUP", dipakai navbar publik.
+ * Wordmark brand. Logo resmi (`public/logo_sang.png`) selalu dipakai, bukan
+ * lambang gambar ulang. Dua varian tetap dipertahankan:
+ *  - `stacked` (default): logo + "SANG GROUP" dengan "ESTATE SYSTEM" di bawahnya.
+ *  - `inline`: logo + "SANG GROUP" satu baris untuk navbar publik.
  * Dipusatkan di sini supaya tidak ada salinan kedua.
  */
 export default function BrandMark({
@@ -13,6 +14,7 @@ export default function BrandMark({
   variant = "stacked",
 }) {
   const isLight = tone === "light";
+  const logoClass = size === "lg" ? "h-12" : "h-9";
 
   if (variant === "inline") {
     return (
@@ -21,12 +23,14 @@ export default function BrandMark({
         className="inline-flex items-center gap-2.5 no-underline"
         aria-label="Sang Group — beranda"
       >
-        <span
-          aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center border border-brand-gold"
-        >
-          <span className="h-3.5 w-3.5 rotate-45 border border-brand-gold" />
-        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/logo_sang.png"
+          alt=""
+          width={359}
+          height={412}
+          className={`${logoClass} w-auto shrink-0 object-contain`}
+        />
         <span className="text-[15px] font-semibold tracking-[0.12em] text-brand-cream">
           SANG GROUP
         </span>
@@ -42,20 +46,30 @@ export default function BrandMark({
   return (
     <Link
       href={href}
-      className="inline-flex flex-col gap-0.5 no-underline"
+      className="inline-flex items-center gap-3 no-underline"
       aria-label="Sang Group — beranda"
     >
-      <span
-        className={`${nameClass} ${isLight ? "text-brand-cream" : "text-brand-ink"}`}
-      >
-        SANG GROUP
-      </span>
-      <span
-        className={`text-[10px] font-medium tracking-[0.32em] ${
-          isLight ? "text-brand-gold" : "text-muted"
-        }`}
-      >
-        ESTATE SYSTEM
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo_sang.png"
+        alt=""
+        width={359}
+        height={412}
+        className={`${logoClass} w-auto shrink-0 object-contain`}
+      />
+      <span className="flex flex-col gap-0.5">
+        <span
+          className={`${nameClass} ${isLight ? "text-brand-cream" : "text-brand-ink"}`}
+        >
+          SANG GROUP
+        </span>
+        <span
+          className={`text-[10px] font-medium tracking-[0.32em] ${
+            isLight ? "text-brand-gold" : "text-muted"
+          }`}
+        >
+          ESTATE SYSTEM
+        </span>
       </span>
     </Link>
   );

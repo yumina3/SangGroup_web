@@ -11,14 +11,7 @@ import { useToast } from "@/components/dashboard/Toast";
 import AnalyticsKpiCard from "@/components/dashboard/analytics/AnalyticsKpiCard";
 import PeriodSelect from "@/components/dashboard/analytics/PeriodSelect";
 import TrendChart from "@/components/dashboard/analytics/TrendChart";
-import {
-  IconCheckCircle,
-  IconDownload,
-  IconHourglass,
-  IconPin,
-  IconTarget,
-  IconWallet,
-} from "@/components/dashboard/icons";
+import { IconDownload, IconHourglass } from "@/components/dashboard/icons";
 import { ANALYTICS_PERIODS } from "@/lib/dashboard/ui-constants";
 import { downloadCsv } from "@/lib/dashboard/csv";
 import { formatRupiah } from "@/lib/dashboard/format";
@@ -54,11 +47,6 @@ export default function AgentPerformanceWorkspace({ datasets, agent }) {
 
   function exportCsv() {
     const rows = [
-      ["Rekap Kinerja Agen", agent.name],
-      ["ID Agen", agent.agentCode],
-      ["Periode", data.label],
-      ["Kuartal", data.quarterLabel],
-      [],
       ["Bagian", "Metrik / Bulan", "Nilai", "Keterangan"],
       [
         "Target",
@@ -88,7 +76,10 @@ export default function AgentPerformanceWorkspace({ datasets, agent }) {
       ]),
     ];
 
-    const created = downloadCsv(`rekap-kinerja-agen-${data.key}`, rows);
+    const created = downloadCsv(`rekap-kinerja-agen-${data.key}`, rows, {
+      title: `Rekap Kinerja Agen — ${agent.name}`,
+      filterLabel: `ID Agen: ${agent.agentCode} · Periode: ${data.label} · ${data.quarterLabel}`,
+    });
     if (created) {
       toast.push(
         `Rekap kinerja ${data.label} dibuat di browser. Tidak ada data yang dikirim ke server.`,
@@ -112,7 +103,7 @@ export default function AgentPerformanceWorkspace({ datasets, agent }) {
           </span>
         }
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             <PeriodSelect
               id="performance-period"
               value={period}
@@ -125,10 +116,10 @@ export default function AgentPerformanceWorkspace({ datasets, agent }) {
               onClick={exportCsv}
               aria-label="Unduh rekap laporan kinerja ke CSV"
             >
-              <IconDownload size={17} className="text-ag-forest-medium" />
+              <IconDownload size={16} className="text-ag-slate-secondary" />
               Unduh Rekap Laporan
             </ActionButton>
-          </>
+          </div>
         }
       />
 
@@ -146,7 +137,7 @@ export default function AgentPerformanceWorkspace({ datasets, agent }) {
             <span className="text-[11px] text-ag-slate-muted">{target.quarterLabel}</span>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 px-3 py-1 text-[10.5px] font-semibold text-red-600">
-            <IconHourglass size={14} />
+            <IconHourglass size={13} />
             {target.daysLeft}
           </span>
         </div>
@@ -214,66 +205,42 @@ export default function AgentPerformanceWorkspace({ datasets, agent }) {
           </div>
         </div>
 
-        <div className="grid gap-4 rounded-lg bg-ag-ivory p-4 sm:grid-cols-3">
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-ag-forest shadow-sm"
-            >
-              <IconTarget size={18} />
-            </span>
-            <div>
-              <p className="text-[9.5px] font-semibold uppercase tracking-wider text-ag-slate-secondary">
-                Target Nilai Transaksi
-              </p>
-              <p className="text-[13px] font-bold text-ag-slate">
-                {formatRupiah(target.targetValue)}
-              </p>
-            </div>
+        <dl className="grid gap-4 rounded-lg bg-ag-ivory p-4 sm:grid-cols-3">
+          <div>
+            <dt className="text-[9.5px] font-semibold uppercase tracking-wider text-ag-slate-secondary">
+              Target Nilai Transaksi
+            </dt>
+            <dd className="mt-1 text-[13px] font-bold text-ag-slate">
+              {formatRupiah(target.targetValue)}
+            </dd>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-emerald-700 shadow-sm"
-            >
-              <IconCheckCircle size={18} />
-            </span>
-            <div>
-              <p className="text-[9.5px] font-semibold uppercase tracking-wider text-ag-slate-secondary">
-                Tercapai
-              </p>
-              <p className="text-[13px] font-bold text-ag-slate">
-                {formatRupiah(target.achievedValue)}{" "}
-                <span className="text-[10px] font-semibold text-emerald-700">
-                  ({target.valueProgress}%)
-                </span>
-              </p>
-            </div>
+          <div>
+            <dt className="text-[9.5px] font-semibold uppercase tracking-wider text-ag-slate-secondary">
+              Tercapai
+            </dt>
+            <dd className="mt-1 text-[13px] font-bold text-ag-slate">
+              {formatRupiah(target.achievedValue)}{" "}
+              <span className="text-[10px] font-semibold text-emerald-700">
+                ({target.valueProgress}%)
+              </span>
+            </dd>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ag-forest text-ag-gold-base shadow-sm"
-            >
-              <IconWallet size={18} />
-            </span>
-            <div>
-              <p className="text-[9.5px] font-semibold uppercase tracking-wider text-ag-slate-secondary">
-                Estimasi Komisi
-              </p>
-              <p className="text-[13px] font-bold text-ag-gold-muted">
-                {formatRupiah(target.commission)}
-              </p>
-            </div>
+          <div>
+            <dt className="text-[9.5px] font-semibold uppercase tracking-wider text-ag-slate-secondary">
+              Estimasi Komisi
+            </dt>
+            <dd className="mt-1 text-[13px] font-bold text-ag-gold-muted">
+              {formatRupiah(target.commission)}
+            </dd>
           </div>
-        </div>
+        </dl>
       </Panel>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {data.kpis.map((kpi) => (
-          <AnalyticsKpiCard key={kpi.key} {...kpi} uppercaseLabel />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {data.kpis.map(({ key, ...kpi }) => (
+          <AnalyticsKpiCard key={key} {...kpi} icon={null} uppercaseLabel />
         ))}
       </div>
 
@@ -354,9 +321,6 @@ export default function AgentPerformanceWorkspace({ datasets, agent }) {
           </div>
 
           <div className="mt-3 flex items-start gap-2 rounded-lg bg-ag-surface-low px-4 py-3">
-            <span aria-hidden="true" className="mt-0.5 shrink-0 text-ag-forest-medium">
-              <IconTarget size={17} />
-            </span>
             <p className="text-[11.5px] leading-relaxed text-ag-slate-secondary">
               {data.trend.insight}
             </p>
@@ -389,7 +353,6 @@ export default function AgentPerformanceWorkspace({ datasets, agent }) {
                       {activity.title}
                     </p>
                     <p className="mt-1 flex items-start gap-1 text-[10.5px] leading-snug text-ag-slate-secondary">
-                      <IconPin size={12} className="mt-0.5 shrink-0 text-ag-forest-medium" />
                       <span>{activity.location}</span>
                     </p>
                   </div>

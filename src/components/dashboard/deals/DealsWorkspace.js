@@ -22,6 +22,7 @@ import {
   dealValueOf,
   stageMeta,
 } from "@/lib/dashboard/deal-stages";
+import { downloadCsv } from "@/lib/dashboard/csv";
 import { formatDate, formatRupiah } from "@/lib/dashboard/format";
 import { INQUIRY_TYPE, labelOf } from "@/lib/dashboard/status-labels";
 
@@ -191,21 +192,25 @@ export default function DealsWorkspace({ inquiries, properties }) {
       ];
     });
 
-    const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
-    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `deals-pipeline-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 500);
+    const filterLabel = [
+      query.trim() && `Pencarian: "${query.trim()}"`,
+      type && `Jenis: ${labelOf(INQUIRY_TYPE, type)}`,
+      propertyId && `Properti: ${propertyById.get(propertyId)?.title ?? propertyId}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
-    toast.push(
-      `CSV ${filtered.length} pengajuan dibuat dan diunduh di browser. Tidak ada data yang dikirim ke server.`,
-      "success",
-    );
+    const created = downloadCsv("deals-pipeline", [header, ...rows], {
+      title: "Laporan Pipeline Deals SANG Group",
+      filterLabel,
+    });
+
+    if (created) {
+      toast.push(
+        `CSV ${filtered.length} pengajuan dibuat dan diunduh di browser. Tidak ada data yang dikirim ke server.`,
+        "success",
+      );
+    }
   }
 
   return (
@@ -536,9 +541,4 @@ export default function DealsWorkspace({ inquiries, properties }) {
       ) : null}
     </div>
   );
-}
-
-function csvCell(value) {
-  const text = String(value ?? "");
-  return `"${text.replace(/"/g, '""')}"`;
 }

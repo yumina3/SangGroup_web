@@ -47,9 +47,10 @@ function dateParts(value) {
 /**
  * Satu pengajuan kunjungan/minat beli milik pembeli.
  *
- * Tanggal pada kartu adalah tanggal pengajuan, bukan janji temu. Jadwal pasti
- * belum tersimpan di database, jadi pembeli diarahkan mengonfirmasi lewat
- * kontak resmi alih-alih menampilkan jam yang tidak akurat.
+ * Tanggal pada lencana adalah tanggal pengajuan. Bila agen sudah
+ * mengonfirmasi kunjungan, `scheduledAt` tampil sebagai jadwal pasti; sebelum
+ * itu, `preferredAt` ditampilkan sebagai usulan pembeli yang masih menunggu
+ * konfirmasi tim pemasaran.
  */
 export default function BuyerVisitCard({ inquiry }) {
   const status = inquiryStatusMeta(inquiry.status);
@@ -104,6 +105,30 @@ export default function BuyerVisitCard({ inquiry }) {
       <p className="mt-4 text-[12.5px] leading-relaxed text-muted">
         {status.description}
       </p>
+
+      {isVisit && (inquiry.scheduledAt || inquiry.preferredAt) ? (
+        <div className="mt-3 flex items-start gap-3 rounded-md border border-brand-line bg-brand-cream/50 p-3.5">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-brand-deep ring-1 ring-brand-line"
+          >
+            {inquiry.scheduledAt ? <IconCheckCircle size={16} /> : <IconCalendar size={16} />}
+          </span>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted">
+              {inquiry.scheduledAt ? "Jadwal kunjungan dikonfirmasi" : "Usulan jadwal Anda"}
+            </p>
+            <p className="mt-0.5 text-[13px] font-semibold text-brand-ink">
+              {formatDateTime(inquiry.scheduledAt ?? inquiry.preferredAt)}
+            </p>
+            {!inquiry.scheduledAt ? (
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                Menunggu konfirmasi tim pemasaran. Hubungi kontak resmi bila ingin mengubah usulan.
+              </p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {inquiry.message ? (
         <div className="mt-3 rounded-md border border-brand-line bg-brand-cream/50 p-3.5">
@@ -165,13 +190,15 @@ export default function BuyerVisitCard({ inquiry }) {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="inline-flex items-center gap-1.5 text-[10.5px] text-muted">
           <IconClock size={13} />
-          Jam pasti janji temu dikonfirmasi lewat {KONTAK.channels[0]?.value}
+          {inquiry.scheduledAt
+            ? `Jadwal dikonfirmasi tim pemasaran · ${KONTAK.channels[0]?.value}`
+            : `Jam pasti janji temu dikonfirmasi lewat ${KONTAK.channels[0]?.value}`}
         </p>
         <Link
           href="/kontak"
           className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-brand-line px-3.5 text-[10px] font-bold uppercase tracking-[0.08em] text-brand-deep no-underline transition-colors hover:border-brand-gold"
         >
-          Konfirmasi ke Tim
+          {inquiry.scheduledAt ? "Hubungi Tim" : "Konfirmasi ke Tim"}
           <IconArrowRight size={13} />
         </Link>
       </div>

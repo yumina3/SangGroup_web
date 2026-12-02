@@ -16,6 +16,7 @@ import {
   IconSearch,
 } from "@/components/dashboard/icons";
 import { CONTACT_STATUS, CONTACT_STATUS_OPTIONS } from "@/lib/dashboard/ui-constants";
+import { downloadCsv } from "@/lib/dashboard/csv";
 import {
   formatDate,
   formatDateTime,
@@ -125,21 +126,24 @@ export default function ContactsWorkspace({ contacts, initialContactId, syncLabe
       formatDateTime(contact.lastInteractionAt),
     ]);
 
-    const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
-    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `kontak-calon-pembeli-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 500);
+    const filterLabel = [
+      query.trim() && `Pencarian: "${query.trim()}"`,
+      status !== "ALL" && `Status: ${CONTACT_STATUS[status]?.label ?? status}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
-    toast.push(
-      `CSV ${filtered.length} kontak dibuat dan diunduh di browser. Tidak ada data yang dikirim ke server.`,
-      "success",
-    );
+    const created = downloadCsv("kontak-calon-pembeli", [header, ...rows], {
+      title: "Laporan Kontak Calon Pembeli SANG Group",
+      filterLabel,
+    });
+
+    if (created) {
+      toast.push(
+        `CSV ${filtered.length} kontak dibuat dan diunduh di browser. Tidak ada data yang dikirim ke server.`,
+        "success",
+      );
+    }
   }
 
   return (
@@ -519,7 +523,3 @@ function InfoRow({ label, children }) {
   );
 }
 
-function csvCell(value) {
-  const text = String(value ?? "");
-  return `"${text.replace(/"/g, '""')}"`;
-}

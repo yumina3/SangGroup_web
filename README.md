@@ -101,8 +101,12 @@ Portal login: `/login` (pembeli), `/login-agen`, `/login-admin`.
 - **Agen** (`/dashboard/penjual`): ringkasan, properti (+ form/ubah),
   pengajuan, deals, pesan, tugas, kontak, analitik, kinerja, pengaturan,
   bantuan.
-- **Admin** (`/admin`): verifikasi listing, persetujuan agen, kategori,
-  proyek, pengguna, dan rekap.
+- **Admin** (`/dashboard/admin`): verifikasi listing, moderasi data, kategori,
+  pengguna, rekap, dan pengaturan akun.
+- **Pengaturan akun** (`/dashboard/penjual/pengaturan`,
+  `/dashboard/admin/pengaturan`): ubah nama & nomor WhatsApp, foto profil
+  (unggah/hapus), ganti kata sandi, dan pratinjau preferensi notifikasi. Form
+  yang sama dipakai kedua portal; hanya email dan peran yang dikunci.
 
 ### API & data
 

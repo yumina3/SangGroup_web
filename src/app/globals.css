@@ -243,13 +243,13 @@ body {
 }
 
 .ag-nav-link[aria-current="page"] {
-  background-color: rgba(255, 255, 255, 0.15);
-  color: #fff !important;
+  background-color: #fff;
+  color: var(--ag-forest) !important;
   font-weight: 700;
 }
 
 .ag-nav-link[aria-current="page"] .ag-nav-icon {
-  color: var(--ag-gold-light) !important;
+  color: var(--ag-forest) !important;
 }
 
 .ag-nav-link[aria-current="page"] .ag-nav-indicator {

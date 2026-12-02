@@ -17,7 +17,9 @@ import SaleStatusMenu from "./SaleStatusMenu";
  * Aksi per baris properti: Ubah, Ubah status, dan menu tambahan (kirim
  * verifikasi / hapus).
  *
- * - "Ubah status" hanya menampilkan transisi yang sah (SRS §6.8).
+ * - "Ubah" membuka form ubah listing; "Ubah status" hanya menampilkan
+ *   transisi yang sah (SRS §6.8). Keduanya ditumpuk vertikal (Ubah di atas)
+ *   supaya kolom Aksi tetap sempit dan tidak bertabrakan.
  * - "Kirim untuk verifikasi" tersedia untuk DRAFT, REJECTED, dan HIDDEN.
  * - "Hapus" memakai dialog konfirmasi.
  * - Penyimpanan belum aktif: setiap aksi dibuka dengan konfirmasi (bila
@@ -54,37 +56,38 @@ export default function PropertyRowActions({ property }) {
   const canSubmit = ["DRAFT", "REJECTED", "HIDDEN"].includes(property.listingStatus);
 
   return (
-    <div className="flex items-center justify-end gap-1">
-      <ActionButton
-        as="link"
-        href={`/dashboard/penjual/properti/${property.id}/ubah`}
-        variant="ghost"
-        size="sm"
-        className="px-2"
-      >
-        Ubah
-      </ActionButton>
+    <div className="flex items-center justify-end gap-1.5">
+      <div className="flex min-w-0 flex-col items-end gap-0.5">
+        <ActionButton
+          as="link"
+          href={`/dashboard/penjual/properti/${property.id}/ubah`}
+          variant="ghost"
+          size="sm"
+          className="!h-7 !px-2 !text-[11.5px] whitespace-nowrap"
+        >
+          Ubah
+        </ActionButton>
+        <SaleStatusMenu
+          property={property}
+          options={transitionsFor(property)}
+          triggerLabel="Ubah status"
+          onSave={(next) =>
+            toast.push(
+              `Status "${property.title}" akan menjadi ${labelOf(SALE_STATUS, next)} (pratinjau). ` +
+                "Ketersediaan belum tersimpan karena penyimpanan belum aktif.",
+              "info",
+            )
+          }
+        />
+      </div>
 
-      <SaleStatusMenu
-        property={property}
-        options={transitionsFor(property)}
-        triggerLabel="Ubah status"
-        onSave={(next) =>
-          toast.push(
-            `Status "${property.title}" akan menjadi ${labelOf(SALE_STATUS, next)} (pratinjau). ` +
-              "Ketersediaan belum tersimpan karena penyimpanan belum aktif.",
-            "info",
-          )
-        }
-      />
-
-      <div className="relative" ref={containerRef}>
+      <div className="relative shrink-0" ref={containerRef}>
         <button
           type="button"
           onClick={() => setMenuOpen((open) => !open)}
           aria-expanded={menuOpen}
           aria-haspopup="menu"
-          className="flex h-9 w-8 items-center justify-center rounded-dash text-ag-slate-muted hover:bg-ag-surface-low hover:text-ag-slate"
+          className="flex h-7 w-6 items-center justify-center rounded-dash text-ag-slate-muted hover:bg-ag-surface-low hover:text-ag-slate"
         >
           <span aria-hidden="true">⋯</span>
           <span className="sr-only">Aksi lain untuk {property.title}</span>

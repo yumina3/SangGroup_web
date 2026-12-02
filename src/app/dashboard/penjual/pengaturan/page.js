@@ -1,28 +1,34 @@
-import { Suspense } from "react";
-
-import PengaturanPenjual from "@/components/dashboard/settings/PengaturanPenjual";
-import { getAgentDashboard } from "@/lib/dashboard/agent-data";
+import { agentLogoutAction } from "@/app/(auth)/logout/actions";
+import PengaturanAkun from "@/components/dashboard/settings/PengaturanAkun";
+import { requireRole } from "@/lib/auth/session";
+import { getAccountProfile } from "@/lib/services/profile";
 
 export const metadata = { title: "Pengaturan" };
+export const instant = false;
 
 /**
- * Pengaturan akun penjual — profil, keamanan, dan preferensi notifikasi.
- * Navbar/sidebar agen disediakan layout `/dashboard`, bukan halaman ini.
+ * Pengaturan akun penjual — profil, keamanan, dan preferensi notifikasi
+ * (SRS-F-ACC-01, SRS-F-SEL-11).
  *
- * `?tab=keamanan|notifikasi` membuka tab tersebut langsung; dibaca di dalam
- * <Suspense> agar shell halaman tetap statis.
+ * Memakai komponen yang sama dengan halaman pengaturan admin agar formulir dan
+ * validasi tidak bercabang. Navbar/sidebar agen disediakan layout
+ * `/dashboard/penjual`, bukan halaman ini.
+ *
+ * `?tab=keamanan|notifikasi` membuka bagian tersebut langsung; menu profil di
+ * navbar agen memakai tautan ini.
  */
-export default function AgentSettingsPage({ searchParams }) {
-  return (
-    <Suspense fallback={<PengaturanPenjual />}>
-      <SettingsSection searchParams={searchParams} />
-    </Suspense>
-  );
-}
+export default async function AgentSettingsPage({ searchParams }) {
+  const session = await requireRole("agent", "/dashboard/penjual/pengaturan");
+  const [profile, params] = await Promise.all([getAccountProfile(session.id), searchParams]);
+  const initialTab = typeof params?.tab === "string" ? params.tab : "profil";
 
-async function SettingsSection({ searchParams }) {
-  const params = (await searchParams) ?? {};
-  const tab = typeof params.tab === "string" ? params.tab : "profil";
-  const { agent } = await getAgentDashboard();
-  return <PengaturanPenjual initialTab={tab} agent={agent} />;
+  return (
+    <PengaturanAkun
+      profile={profile}
+      logoutAction={agentLogoutAction}
+      contextLabel="Portal Agen"
+      showNotifications
+      initialTab={initialTab}
+    />
+  );
 }

@@ -74,7 +74,7 @@ export async function getAgentContacts() {
       id: `ctc-${buyerId}`,
       buyerId,
       name: latest.buyer.name,
-      phone: latest.buyer.phone || "-",
+      phone: latest.contactLocked ? "Terkunci — terima pengajuan" : latest.buyer.phone || "-",
       email: latest.buyer.email || "-",
       city: latest.property.cluster || "Semarang",
       source: "Portal Web GIS SANG Group",

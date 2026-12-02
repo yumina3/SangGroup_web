@@ -85,6 +85,23 @@ export default async function EditPropertyPage({ params }) {
         </p>
       ) : null}
 
+      {property.listingStatus === "HIDDEN" ? (
+        <div
+          role="status"
+          className="rounded-dash border border-slate-300 bg-slate-50 px-4 py-3 text-[12.5px] leading-relaxed text-slate-700"
+        >
+          <p>
+            <strong className="font-semibold">Listing disembunyikan admin.</strong>{" "}
+            {property.moderationNote ?? "Tidak ada alasan yang tercatat."}
+          </p>
+          <p className="mt-1 text-[11.5px] text-slate-500">
+            Oleh {property.moderatedBy ?? "admin"}
+            {property.moderatedAt ? ` · ${formatDateTime(property.moderatedAt)}` : ""}. Hubungi
+            admin untuk menampilkan kembali listing ini setelah data diperbaiki.
+          </p>
+        </div>
+      ) : null}
+
       <PropertyForm mode="edit" property={property} />
     </div>
   );

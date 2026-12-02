@@ -14,10 +14,8 @@ import PeriodSelect from "@/components/dashboard/analytics/PeriodSelect";
 import TrendChart from "@/components/dashboard/analytics/TrendChart";
 import {
   IconArrowRight,
-  IconBuilding,
   IconChevronDown,
   IconDownload,
-  IconSparkles,
 } from "@/components/dashboard/icons";
 import { ANALYTICS_PERIODS } from "@/lib/dashboard/ui-constants";
 import { downloadCsv } from "@/lib/dashboard/csv";
@@ -70,7 +68,7 @@ export default function SalesAnalyticsWorkspace({ datasets }) {
 
     const kpi = Object.fromEntries(data.kpis.map((item) => [item.key, item.value]));
     const rows = [
-      ["Laporan Analitik Penjualan", data.label],
+      ["Ringkasan", "Nilai"],
       ["Total Pengajuan", kpi.inquiries],
       ["Deal", kpi.deals],
       ["Nilai Penjualan", kpi.value],
@@ -98,7 +96,10 @@ export default function SalesAnalyticsWorkspace({ datasets }) {
       ]),
     ];
 
-    const created = downloadCsv(`analitik-penjualan-${data.key}`, rows);
+    const created = downloadCsv(`analitik-penjualan-${data.key}`, rows, {
+      title: "Laporan Analitik Penjualan SANG Group",
+      filterLabel: `Periode: ${data.label} · ${data.quarterLabel}`,
+    });
     if (created) {
       toast.push(
         `CSV analitik ${data.label} dibuat di browser (${data.properties.length} properti). Tidak ada data yang dikirim ke server.`,
@@ -145,8 +146,8 @@ export default function SalesAnalyticsWorkspace({ datasets }) {
       </InfoNotice>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {data.kpis.map((kpi) => (
-          <AnalyticsKpiCard key={kpi.key} {...kpi} />
+        {data.kpis.map(({ key, ...kpi }) => (
+          <AnalyticsKpiCard key={key} {...kpi} icon={null} />
         ))}
       </div>
 
@@ -156,8 +157,7 @@ export default function SalesAnalyticsWorkspace({ datasets }) {
           title="Pengajuan per Bulan"
           description={data.monthly.caption}
           action={
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-ag-surface-low px-3 py-1.5 text-[11px] font-medium text-ag-slate">
-              <IconSparkles size={14} className="text-ag-gold-base" />
+            <span className="rounded-md bg-ag-surface-low px-2.5 py-1 text-[11px] font-semibold text-ag-slate">
               {data.monthly.peak}
             </span>
           }
@@ -281,24 +281,36 @@ export default function SalesAnalyticsWorkspace({ datasets }) {
         }
         bodyClassName="p-0"
       >
-        <p className="border-b border-slate-100 px-5 py-2 text-[10.5px] text-ag-slate-muted md:hidden">
-          Geser tabel ke samping untuk melihat pengajuan, kunjungan, dan status kavling.
-        </p>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-left">
+        <div>
+          <table className="w-full table-fixed border-collapse text-left">
             <caption className="sr-only">
               Peringkat properti berdasarkan jumlah pengajuan, kunjungan, dan konversi pada periode
               yang dipilih.
             </caption>
             <thead>
-              <tr className="bg-ag-surface-low/60 text-[9.5px] font-bold uppercase tracking-wider text-ag-slate-secondary">
-                <th scope="col" className="px-5 py-3.5">Properti</th>
-                <th scope="col" className="px-4 py-3.5">Klaster</th>
-                <th scope="col" className="px-4 py-3.5 text-center">Pengajuan</th>
-                <th scope="col" className="px-4 py-3.5 text-center">Kunjungan</th>
-                <th scope="col" className="px-4 py-3.5 text-center">Konversi</th>
-                <th scope="col" className="px-4 py-3.5 text-center">Status Kavling</th>
-                <th scope="col" className="px-5 py-3.5 text-right">Aksi</th>
+              <tr className="bg-ag-surface-low/60 text-[10px] font-bold uppercase tracking-wider text-ag-slate-secondary">
+                <th scope="col" className="w-[34%] px-4 py-3 sm:px-5">
+                  Properti
+                </th>
+                <th scope="col" className="hidden w-[18%] px-3 py-3 md:table-cell md:px-4">
+                  Klaster
+                </th>
+                <th scope="col" className="w-[12%] px-1 py-3 text-center sm:px-4">
+                  <span className="sm:hidden">Ajuan</span>
+                  <span className="hidden sm:inline">Pengajuan</span>
+                </th>
+                <th scope="col" className="hidden w-[11%] py-3 text-center sm:table-cell sm:px-4">
+                  Kunjungan
+                </th>
+                <th scope="col" className="hidden w-[11%] py-3 text-center lg:table-cell lg:px-4">
+                  Konversi
+                </th>
+                <th scope="col" className="w-[22%] px-2 py-3 text-center sm:w-[17%] sm:px-4">
+                  Status
+                </th>
+                <th scope="col" className="w-[20%] px-1 py-3 text-right sm:w-[12%] sm:px-5">
+                  Aksi
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -307,40 +319,34 @@ export default function SalesAnalyticsWorkspace({ datasets }) {
                   key={property.id}
                   className="border-b border-slate-100 transition-colors last:border-0 hover:bg-ag-surface-low/40"
                 >
-                  <th scope="row" className="px-5 py-4 text-left">
-                    <div className="flex items-center gap-3">
-                      <span
-                        aria-hidden="true"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-ag-forest text-ag-gold-light shadow-sm"
-                      >
-                        <IconBuilding size={20} />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-[12.5px] font-bold text-ag-slate">
-                          {property.title}
-                        </span>
-                        <span className="block text-[10.5px] text-ag-slate-secondary">
-                          {property.unit} • {property.area}
-                        </span>
-                      </span>
-                    </div>
+                  <th scope="row" className="px-4 py-3.5 text-left align-middle font-normal sm:px-5">
+                    <span className="block truncate text-[12.5px] font-bold text-ag-slate">
+                      {property.title}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[10.5px] text-ag-slate-secondary">
+                      {property.unit}
+                    </span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5 md:hidden">
+                      <span className="text-[10.5px] text-ag-slate-muted">{property.cluster}</span>
+                      <StatusBadge label={property.statusLabel} tone={property.statusTone} />
+                    </span>
                   </th>
-                  <td className="px-4 py-4">
-                    <span className="block text-[12px] font-semibold text-ag-slate">
+                  <td className="hidden px-3 py-3.5 align-middle md:table-cell md:px-4">
+                    <span className="block truncate text-[12px] font-semibold text-ag-slate">
                       {property.cluster}
                     </span>
-                    <span className="block text-[10.5px] text-ag-slate-secondary">
+                    <span className="block truncate text-[10.5px] text-ag-slate-secondary">
                       {property.location}
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-center text-[13px] font-bold text-ag-slate">
+                  <td className="px-1 py-3.5 text-center align-middle text-[13px] font-bold text-ag-slate sm:px-4">
                     {property.inquiries}
                   </td>
-                  <td className="px-4 py-4 text-center text-[12px] text-ag-slate-secondary">
+                  <td className="hidden px-4 py-3.5 text-center align-middle text-[12px] text-ag-slate-secondary sm:table-cell">
                     {property.visits}
                   </td>
-                  <td className="px-4 py-4">
-                    <div className="mx-auto w-20">
+                  <td className="hidden px-4 py-3.5 align-middle lg:table-cell">
+                    <div className="mx-auto w-16">
                       <span className="block text-center text-[11.5px] font-semibold text-ag-slate">
                         {property.conversion}%
                       </span>
@@ -355,17 +361,17 @@ export default function SalesAnalyticsWorkspace({ datasets }) {
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-4 text-center">
+                  <td className="hidden px-4 py-3.5 text-center align-middle sm:table-cell">
                     <StatusBadge label={property.statusLabel} tone={property.statusTone} />
                   </td>
-                  <td className="px-5 py-4 text-right">
+                  <td className="px-1 py-3.5 text-right align-middle sm:px-5">
                     <button
                       type="button"
                       onClick={() => setSelectedId(property.id)}
-                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11.5px] font-semibold text-ag-forest transition-colors hover:bg-ag-surface-low"
+                      className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-[11.5px] font-semibold text-ag-forest transition-colors hover:bg-ag-surface-low sm:px-2"
                     >
                       Detail
-                      <IconArrowRight size={14} />
+                      <IconArrowRight size={14} className="hidden sm:inline" />
                     </button>
                   </td>
                 </tr>

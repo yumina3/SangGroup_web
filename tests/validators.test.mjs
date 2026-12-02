@@ -5,6 +5,7 @@ import {
   categorySchema,
   inquiryCreateSchema,
   inquiryStatusSchema,
+  moderationSchema,
   projectSchema,
   propertyCreateSchema,
   verificationSchema,
@@ -53,6 +54,7 @@ test("pengajuan hanya kunjungan atau minat_beli", () => {
     inquiryCreateSchema.safeParse({
       propertyId: "11111111-1111-4111-8111-111111111111",
       inquiryType: "kunjungan",
+      preferredAt: "2026-12-10T09:00:00+07:00",
     }).success,
     true,
   );
@@ -62,6 +64,26 @@ test("pengajuan hanya kunjungan atau minat_beli", () => {
       inquiryType: "chat",
     }).success,
     false,
+  );
+});
+
+test("pengajuan kunjungan wajib membawa jadwal usulan", () => {
+  // Constraint `property_inquiries_visit_schedule_required` membutuhkan
+  // proposed_visit_at, jadi jadwal divalidasi lebih awal dengan pesan lapangan.
+  const result = inquiryCreateSchema.safeParse({
+    propertyId: "11111111-1111-4111-8111-111111111111",
+    inquiryType: "kunjungan",
+  });
+  assert.equal(result.success, false);
+  assert.equal(result.error.issues[0]?.path[0], "preferredAt");
+
+  // Minat beli tetap boleh tanpa jadwal.
+  assert.equal(
+    inquiryCreateSchema.safeParse({
+      propertyId: "11111111-1111-4111-8111-111111111111",
+      inquiryType: "minat_beli",
+    }).success,
+    true,
   );
 });
 
@@ -78,6 +100,43 @@ test("penolakan verifikasi wajib alasan", () => {
     true,
   );
   assert.equal(verificationSchema.safeParse({ decision: "approved" }).success, true);
+});
+
+test("penyembunyian listing wajib alasan, pemulihan boleh tanpa alasan", () => {
+  assert.equal(moderationSchema.safeParse({ action: "hide" }).success, false);
+  assert.equal(moderationSchema.safeParse({ action: "hide", note: "   " }).success, false);
+  assert.equal(
+    moderationSchema.safeParse({ action: "hide", note: "Foto tidak sesuai unit." }).success,
+    true,
+  );
+  assert.equal(moderationSchema.safeParse({ action: "restore" }).success, true);
+  assert.equal(moderationSchema.safeParse({ action: "delete" }).success, false);
+});
+
+test("jadwal pengajuan memakai ISO 8601 dengan offset zona", () => {
+  assert.equal(
+    inquiryCreateSchema.safeParse({
+      propertyId: "11111111-1111-4111-8111-111111111111",
+      inquiryType: "kunjungan",
+      preferredAt: "2026-12-05T09:00:00+07:00",
+    }).success,
+    true,
+  );
+  assert.equal(
+    inquiryCreateSchema.safeParse({
+      propertyId: "11111111-1111-4111-8111-111111111111",
+      inquiryType: "kunjungan",
+      preferredAt: "5 Desember 2026",
+    }).success,
+    false,
+  );
+  assert.equal(
+    inquiryStatusSchema.safeParse({
+      status: "kunjungan_dijadwalkan",
+      scheduledAt: "2026-12-05T09:00:00+07:00",
+    }).success,
+    true,
+  );
 });
 
 test("slug proyek harus URL-friendly", () => {

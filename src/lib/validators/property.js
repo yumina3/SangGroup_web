@@ -129,15 +129,16 @@ export function changedKeyFields(property, form) {
  * - REJECTED  : perbaiki data lalu kirim ulang untuk verifikasi.
  * - PENDING   : admin sedang memeriksa; edit dikunci agar antrean tidak berubah.
  * - VERIFIED  : boleh diubah; perubahan field kunci mengirim ulang ke verifikasi.
- * - HIDDEN    : hanya bisa dikirim untuk verifikasi ulang.
+ * - HIDDEN    : dikunci; hanya admin yang dapat menampilkan kembali (SRS-F-ADM-06).
  */
-export const EDITABLE_LISTING_STATUSES = ["DRAFT", "REJECTED", "VERIFIED", "HIDDEN"];
+export const EDITABLE_LISTING_STATUSES = ["DRAFT", "REJECTED", "VERIFIED"];
+export const LOCKED_LISTING_STATUSES = ["PENDING", "HIDDEN"];
 
 export function submissionOptions(listingStatus) {
   const status = listingStatus ?? "DRAFT";
   return {
     draft: status === "DRAFT",
     verify: EDITABLE_LISTING_STATUSES.includes(status),
-    locked: status === "PENDING",
+    locked: LOCKED_LISTING_STATUSES.includes(status),
   };
 }

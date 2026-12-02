@@ -9,12 +9,14 @@ const STATUS_LABEL = {
   pending: "Menunggu verifikasi",
   approved: "Disetujui",
   rejected: "Ditolak",
+  hidden: "Disembunyikan admin",
 };
 
 const STATUS_TONE = {
   pending: "border-amber-200 bg-amber-50 text-amber-800",
   approved: "border-emerald-200 bg-emerald-50 text-emerald-700",
   rejected: "border-red-200 bg-red-50 text-red-700",
+  hidden: "border-slate-300 bg-slate-100 text-slate-700",
 };
 
 const EMPTY = {

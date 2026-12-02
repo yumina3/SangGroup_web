@@ -56,11 +56,9 @@ export const ADMIN_NAV_GROUPS = [
       },
       {
         label: "Moderasi Data",
-        href: null,
-        status: ADMIN_NAV_STATUS.later,
+        href: "/dashboard/admin/moderasi",
+        status: ADMIN_NAV_STATUS.ready,
         icon: IconAlert,
-        badge: 4,
-        badgeTone: "danger",
       },
     ],
   },
@@ -75,8 +73,8 @@ export const ADMIN_NAV_GROUPS = [
       },
       {
         label: "Masterplan GIS",
-        href: null,
-        status: ADMIN_NAV_STATUS.later,
+        href: "/dashboard/admin/masterplan",
+        status: ADMIN_NAV_STATUS.ready,
         icon: IconMap,
       },
     ],
@@ -86,8 +84,8 @@ export const ADMIN_NAV_GROUPS = [
     items: [
       {
         label: "Pengaturan Sistem",
-        href: null,
-        status: ADMIN_NAV_STATUS.later,
+        href: "/dashboard/admin/pengaturan",
+        status: ADMIN_NAV_STATUS.ready,
         icon: IconSettings,
       },
     ],

@@ -6,7 +6,7 @@ import ActionButton from "@/components/dashboard/ActionButton";
 import { IconDownload } from "@/components/dashboard/icons";
 import { useToast } from "@/components/dashboard/Toast";
 import { downloadCsv } from "@/lib/dashboard/csv";
-import { reportHeader, reportStamp } from "@/lib/dashboard/report";
+import { reportStamp } from "@/lib/dashboard/report";
 
 /**
  * Tombol ekspor rekap admin.
@@ -26,10 +26,6 @@ export default function AdminExportButton({
     setBusy(true);
     try {
       const rows = [
-        ...reportHeader({
-          title: "Laporan Rekap Admin SANG Group",
-          generatedAt,
-        }),
         ["Ringkasan", "Jumlah"],
         ["Total properti", summary.total],
         ["Tersedia", summary.tersedia],
@@ -38,12 +34,15 @@ export default function AdminExportButton({
         ["Menunggu verifikasi", summary.pending],
         ["Disetujui", summary.approved],
         ["Ditolak", summary.rejected],
+        ["Disembunyikan", summary.hidden ?? 0],
         [],
         ["Per proyek", "Jumlah"],
         ...byProject.map((row) => [row.projectName ?? row.label, row.count]),
       ];
 
       const created = downloadCsv("rekap-admin", rows, {
+        title: "Laporan Rekap Admin SANG Group",
+        generatedAt: generatedAt ? new Date(generatedAt) : new Date(),
         stamp: reportStamp(generatedAt ? new Date(generatedAt) : new Date()),
       });
       toast.push(

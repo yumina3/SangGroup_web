@@ -36,7 +36,7 @@ export const ROLE_NAV = {
     { label: "Users", href: "/dashboard/admin/pengguna", ready: false },
     { label: "Categories", href: "/dashboard/admin/kategori", ready: false },
     { label: "Recap", href: "/dashboard/admin/rekap", ready: true },
-    { label: "Settings", href: "/dashboard/admin/pengaturan", ready: false },
+    { label: "Settings", href: "/dashboard/admin/pengaturan", ready: true },
   ],
 };
 

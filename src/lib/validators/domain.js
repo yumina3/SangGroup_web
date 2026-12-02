@@ -6,7 +6,7 @@ import { z } from "zod";
  */
 
 export const BUSINESS_STATUSES = ["tersedia", "dipesan", "terjual"];
-export const VERIFICATION_STATUSES = ["pending", "approved", "rejected"];
+export const VERIFICATION_STATUSES = ["pending", "approved", "rejected", "hidden"];
 export const INQUIRY_TYPES = ["kunjungan", "minat_beli"];
 export const INQUIRY_STATUSES = [
   "menunggu",
@@ -105,6 +105,17 @@ export const verificationSchema = z
     path: ["note"],
   });
 
+/** Moderasi listing tayang (SRS-F-ADM-06). */
+export const moderationSchema = z
+  .object({
+    action: z.enum(["hide", "restore"], { error: "Tindakan moderasi tidak dikenal" }),
+    note: z.string().trim().max(500, { error: "Catatan maksimal 500 karakter" }).optional(),
+  })
+  .refine((value) => value.action !== "hide" || (value.note ?? "").trim().length >= 5, {
+    error: "Alasan penyembunyian wajib diisi minimal 5 karakter",
+    path: ["note"],
+  });
+
 // --- Pengajuan ----------------------------------------------------------
 
 export const inquiryCreateSchema = z.object({
@@ -116,13 +127,35 @@ export const inquiryCreateSchema = z.object({
     .max(1000, { error: "Pesan maksimal 1000 karakter" })
     .optional()
     .default(""),
-});
+  /// Usulan jadwal kunjungan dari pembeli (ISO 8601 dengan offset zona).
+  preferredAt: z
+    .string()
+    .datetime({ offset: true, error: "Format jadwal usulan tidak valid" })
+    .optional()
+    .nullable(),
+})
+  // Constraint database mewajibkan jadwal untuk pengajuan kunjungan.
+  .superRefine((value, ctx) => {
+    if (value.inquiryType === "kunjungan" && !value.preferredAt) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["preferredAt"],
+        message: "Pilih tanggal kunjungan yang diusulkan",
+      });
+    }
+  });
 
 export const inquiryStatusSchema = z.object({
   status: z.enum(["dihubungi", "kunjungan_dijadwalkan", "selesai", "ditolak"], {
     error: "Status tujuan tidak dikenal",
   }),
   note: z.string().trim().max(500, { error: "Catatan maksimal 500 karakter" }).optional(),
+  /// Wajib saat status menjadi `kunjungan_dijadwalkan`.
+  scheduledAt: z
+    .string()
+    .datetime({ offset: true, error: "Format jadwal kunjungan tidak valid" })
+    .optional()
+    .nullable(),
 });
 
 export const inquiryCancelSchema = z.object({

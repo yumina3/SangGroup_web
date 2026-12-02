@@ -62,7 +62,7 @@ export default function SaleStatusMenu({ property, options, onSave, triggerLabel
             ? "Ketersediaan hanya bisa diubah bila listing sudah terverifikasi dan belum terjual"
             : undefined
         }
-        className="inline-flex h-9 items-center rounded-dash px-2 text-[12px] font-semibold text-ag-gold hover:bg-ag-gold/10 disabled:cursor-not-allowed disabled:text-ag-slate-muted disabled:hover:bg-transparent"
+        className="inline-flex h-7 items-center whitespace-nowrap rounded-dash px-2 text-[11.5px] font-semibold text-ag-gold hover:bg-ag-gold/10 disabled:cursor-not-allowed disabled:text-ag-slate-muted disabled:hover:bg-transparent"
       >
         {pending ? "Menyimpan…" : triggerLabel}
       </button>

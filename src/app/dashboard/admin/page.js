@@ -16,10 +16,6 @@ import {
 import {
   IconAlert,
   IconBadge,
-  IconBuilding,
-  IconHourglass,
-  IconInbox,
-  IconUsers,
 } from "@/components/dashboard/icons";
 import { countProfilesByRole } from "@/lib/auth/profile";
 import { requireRole } from "@/lib/auth/session";
@@ -46,18 +42,25 @@ export default function AdminDashboardPage({ searchParams }) {
   return (
     <div className="space-y-5">
       <Suspense fallback={<AdminDashboardSkeleton />}>
-        <AdminDashboardContent searchParams={searchParams} />
+        <AdminDashboardContent getSearchParams={async () => searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function AdminDashboardContent({ searchParams }) {
+/**
+ * `searchParams` hanya di-await di dalam komponen async, bukan dioper sebagai
+ * promise yang di-unwrap React saat render sinkron. Unwrap seperti itu membuat
+ * Next.js membaca permintaan di jalur render yang sama dengan query database,
+ * sehingga pool `pg` menerima `client.query()` saat klien sedang mengeksekusi
+ * query lain (DeprecationWarning pg 9).
+ */
+async function AdminDashboardContent({ getSearchParams }) {
   await connection();
 
   const [profile, params] = await Promise.all([
     requireRole("admin", "/dashboard/admin"),
-    searchParams,
+    getSearchParams(),
   ]);
 
   const query =
@@ -91,6 +94,7 @@ async function AdminDashboardContent({ searchParams }) {
     verified: recap.byVerification.approved ?? 0,
     pending: pendingCount,
     rejected: recap.byVerification.rejected ?? 0,
+    hidden: recap.byVerification.hidden ?? 0,
     total: recap.totalProperties,
   };
 
@@ -121,6 +125,7 @@ async function AdminDashboardContent({ searchParams }) {
                 pending: recap.byVerification.pending ?? 0,
                 approved: recap.byVerification.approved ?? 0,
                 rejected: recap.byVerification.rejected ?? 0,
+                hidden: recap.byVerification.hidden ?? 0,
               }}
               byProject={recap.byProject}
               generatedAt={now.toISOString()}
@@ -159,24 +164,18 @@ async function AdminDashboardContent({ searchParams }) {
           label="Total Properti"
           value={recap.totalProperties}
           unit="listing"
-          icon={<IconBuilding size={16} />}
-          tone="forest"
           footnote={`${recap.byBusiness.tersedia ?? 0} tersedia · ${recap.byBusiness.dipesan ?? 0} dipesan · ${recap.byBusiness.terjual ?? 0} terjual`}
         />
         <StatCard
           label="Menunggu Verifikasi"
           value={pendingCount}
           unit="listing"
-          icon={<IconHourglass size={16} />}
-          tone="warning"
           footnote={`Terlama ${oldestPendingDays} hari`}
         />
         <StatCard
           label="Total Pengguna"
           value={userCounts ? userCounts.total : "—"}
           unit={userCounts ? "akun" : undefined}
-          icon={<IconUsers size={16} />}
-          tone="info"
           footnote={
             userCounts
               ? `${userCounts.admin} admin · ${userCounts.agent} agen · ${userCounts.buyer} pembeli`
@@ -187,8 +186,6 @@ async function AdminDashboardContent({ searchParams }) {
           label="Total Pengajuan"
           value={recap.totalInquiries}
           unit="pengajuan"
-          icon={<IconInbox size={16} />}
-          tone="neutral"
           footnote={`${recap.inquiriesByStatus.menunggu ?? 0} masih menunggu tindak lanjut`}
         />
       </div>

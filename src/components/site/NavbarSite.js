@@ -32,7 +32,6 @@ export const SITE_NAV = [
   { label: "Contact", href: "/kontak", hash: "" },
 ];
 
-/** Ikon kompas di antara "Sang" dan "Group". */
 /** Logo resmi Sang Group (public/logo_sang.png), dipakai di wordmark. */
 function BrandLogo() {
   return (

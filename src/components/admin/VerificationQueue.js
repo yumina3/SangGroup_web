@@ -51,7 +51,7 @@ export default function VerificationQueue({
               </ActionButton>
             ) : null
           }
-          icon="✓"
+          icon={null}
         />
       ) : (
         <>

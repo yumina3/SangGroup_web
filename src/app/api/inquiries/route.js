@@ -4,7 +4,7 @@ import { createInquiry, listAgentInquiries, listAllInquiries, listBuyerInquiries
 import { inquiryCreateSchema } from "@/lib/validators/domain";
 
 /**
- * Pengajuan: pembeli melihat miliknya, agen melihat pengajuan listingnya,
+ * Pengajuan: pembeli melihat miliknya, agen melihat yang ditugaskan kepadanya,
  * admin melihat rekap (FR-28, FR-29, FR-35, FR-42).
  */
 export const GET = withRoute(async (request) => {
@@ -24,7 +24,12 @@ export const GET = withRoute(async (request) => {
   }
   if (user.role === "admin") {
     return ok(
-      await listAllInquiries({ page, pageSize, status: searchParams.get("status") ?? "" }),
+      await listAllInquiries({
+        page,
+        pageSize,
+        status: searchParams.get("status") ?? "",
+        assignment: searchParams.get("assignment") ?? "",
+      }),
     );
   }
 

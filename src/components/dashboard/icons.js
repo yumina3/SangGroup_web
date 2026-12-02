@@ -222,16 +222,6 @@ export function IconMap(props) {
   );
 }
 
-export function IconPlug(props) {
-  return (
-    <Svg {...props}>
-      <path d="M9 3v5M15 3v5" />
-      <path d="M6 8h12v3a6 6 0 0 1-12 0z" />
-      <path d="M12 17v4" />
-    </Svg>
-  );
-}
-
 export function IconHelp(props) {
   return (
     <Svg {...props}>
@@ -499,4 +489,25 @@ export function IconTableChart(props) {
   );
 }
 
+
+
+/** Tombol "Unggah foto" pada pengaturan akun. */
+export function IconCamera(props) {
+  return (
+    <Svg {...props}>
+      <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.1-1.6A1.5 1.5 0 0 1 10 3.7h4a1.5 1.5 0 0 1 1.2.7L16.3 6h1.2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" />
+      <circle cx="12" cy="12.5" r="3.2" />
+    </Svg>
+  );
+}
+
+/** Field terkunci (email, peran) pada pengaturan akun. */
+export function IconLock(props) {
+  return (
+    <Svg {...props}>
+      <rect x="4.5" y="10.5" width="15" height="9.5" rx="2" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+    </Svg>
+  );
+}
 

@@ -15,10 +15,10 @@ export default function PropertyToolbar({ query }) {
       method="get"
       role="search"
       aria-label="Filter daftar properti"
-      className="flex flex-col gap-3 rounded-dash border border-ag-line bg-white p-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] lg:flex-row lg:items-end lg:justify-between"
+      className="flex flex-col gap-3 rounded-dash border border-ag-line bg-white p-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] xl:flex-row xl:items-end xl:gap-4"
     >
-      <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="w-full sm:max-w-xs">
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="min-w-0">
           <label htmlFor="filter-q" className="mb-1 block text-[12px] font-semibold text-ag-slate">
             Cari properti
           </label>
@@ -32,7 +32,7 @@ export default function PropertyToolbar({ query }) {
           />
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label htmlFor="filter-sale" className="mb-1 block text-[12px] font-semibold text-ag-slate">
             Ketersediaan
           </label>
@@ -40,7 +40,7 @@ export default function PropertyToolbar({ query }) {
             id="filter-sale"
             name="sale"
             defaultValue={query.sale}
-            className="h-10 w-full rounded-lg border border-ag-line bg-white px-3 text-[13px] font-medium text-ag-slate focus:border-ag-gold-base focus:outline-none sm:w-48"
+            className="h-10 w-full rounded-lg border border-ag-line bg-white px-3 text-[13px] font-medium text-ag-slate focus:border-ag-gold-base focus:outline-none"
           >
             <option value="">Semua ketersediaan</option>
             <option value="AVAILABLE">Tersedia</option>
@@ -49,7 +49,7 @@ export default function PropertyToolbar({ query }) {
           </select>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label htmlFor="filter-listing" className="mb-1 block text-[12px] font-semibold text-ag-slate">
             Verifikasi
           </label>
@@ -57,7 +57,7 @@ export default function PropertyToolbar({ query }) {
             id="filter-listing"
             name="listing"
             defaultValue={query.listing}
-            className="h-10 w-full rounded-lg border border-ag-line bg-white px-3 text-[13px] font-medium text-ag-slate focus:border-ag-gold-base focus:outline-none sm:w-52"
+            className="h-10 w-full rounded-lg border border-ag-line bg-white px-3 text-[13px] font-medium text-ag-slate focus:border-ag-gold-base focus:outline-none"
           >
             <option value="">Semua verifikasi</option>
             <option value="VERIFIED">Terverifikasi</option>
@@ -69,7 +69,7 @@ export default function PropertyToolbar({ query }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {hasFilter ? (
           <ActionButton as="link" href="/dashboard/penjual/properti" variant="outline">
             Reset
