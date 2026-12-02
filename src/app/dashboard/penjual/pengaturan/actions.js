@@ -11,7 +11,7 @@ import { passwordChangeSchema, profileUpdateSchema } from "@/lib/validators/doma
 /** Simpan profil agen (nama, WhatsApp). */
 export async function updateProfileAction(input) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "seller") {
+  if (!user || user.role !== "agent") {
     return { ok: false, formError: "Sesi berakhir. Silakan masuk kembali.", fieldErrors: {} };
   }
 

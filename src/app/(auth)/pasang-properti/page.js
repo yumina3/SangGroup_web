@@ -9,7 +9,7 @@ export const metadata = { title: "Pasang Properti" };
 export default function PasangPropertiPage() {
   return (
     <PortalAuthShell
-      portal="seller"
+      portal="agent"
       title="Daftar Akun Agen"
       description="Daftarkan diri sebagai agen Sang Group untuk mengelola listing, foto, koordinat, dan tindak lanjut pengajuan."
       notice={

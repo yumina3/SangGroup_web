@@ -12,7 +12,7 @@ datasource db {
 
 enum UserRole {
   buyer
-  seller
+  agent
   admin
 }
 

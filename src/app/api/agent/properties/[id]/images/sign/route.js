@@ -6,7 +6,7 @@ import { createImageUploadUrl } from "@/lib/services/images";
 import { imageUploadSchema } from "@/lib/validators/domain";
 
 export const POST = withRoute(async (request, { params }) => {
-  const user = await requireApiUser(["seller"]);
+  const user = await requireApiUser(["agent"]);
   const { id } = await params;
   const meta = await clientMeta();
   const limit = await consumeShared(`upload:${user.id}:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.upload);

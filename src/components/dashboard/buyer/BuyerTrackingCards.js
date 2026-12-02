@@ -18,7 +18,7 @@ import {
 function associatedAgent(inquiry) {
   const update = [...inquiry.history]
     .reverse()
-    .find((item) => item.actorRole === "seller" && item.actorName);
+    .find((item) => item.actorRole === "agent" && item.actorName);
   return update?.actorName ?? null;
 }
 

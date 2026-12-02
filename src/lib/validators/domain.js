@@ -16,7 +16,7 @@ export const INQUIRY_STATUSES = [
   "dibatalkan",
   "ditolak",
 ];
-export const USER_ROLES = ["buyer", "seller", "admin"];
+export const USER_ROLES = ["buyer", "agent", "admin"];
 
 const text = (label, min, max) =>
   z
@@ -234,7 +234,7 @@ export const staffCreateSchema = z.object({
     .trim()
     .regex(/^\+62[0-9]{8,13}$/, { error: "Nomor WhatsApp tidak valid" })
     .optional(),
-  role: z.enum(["seller", "admin"], { error: "Role staf harus agent atau admin" }),
+  role: z.enum(["agent", "admin"], { error: "Role staf harus agent atau admin" }),
 });
 
 export const profileUpdateSchema = z.object({

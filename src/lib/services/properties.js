@@ -1071,7 +1071,7 @@ export async function getPropertyRecap({
         SELECT c.id, c.name FROM property_categories c ORDER BY c.name
       ) t) AS categories,
       (SELECT coalesce(json_agg(row_to_json(t)), '[]'::json) FROM (
-        SELECT pr.id, pr.full_name FROM profiles pr WHERE pr.role = 'seller' ORDER BY pr.full_name
+        SELECT pr.id, pr.full_name FROM profiles pr WHERE pr.role = 'agent' ORDER BY pr.full_name
       ) t) AS agents
   `;
 

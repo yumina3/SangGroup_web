@@ -353,7 +353,7 @@ export async function getInquiryForUser(user, inquiryId) {
       id: inquiryId,
       ...(user.role === "admin"
         ? {}
-        : user.role === "seller"
+        : user.role === "agent"
           ? { property: { ownerId: user.id } }
           : { buyerId: user.id }),
     },
@@ -891,7 +891,7 @@ export async function sellerTransition(agentId, inquiryId, input) {
       status: 422,
     });
   }
-  return updateInquiryStatus({ id: agentId, role: "seller" }, inquiryId, {
+  return updateInquiryStatus({ id: agentId, role: "agent" }, inquiryId, {
     status,
     note: input.note,
     scheduledAt: input.scheduledAt,

@@ -4,7 +4,7 @@ import { updateOwnProfile } from "@/lib/services/profiles";
 import { profileUpdateSchema } from "@/lib/validators/domain";
 
 export const PATCH = withRoute(async (request) => {
-  const user = await requireApiUser(["buyer", "seller"]);
+  const user = await requireApiUser(["buyer", "agent"]);
   const input = await readJson(request, profileUpdateSchema);
   return ok(await updateOwnProfile(user.id, input));
 });

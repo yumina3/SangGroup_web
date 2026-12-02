@@ -78,12 +78,12 @@ export default function UserManager({ users, currentUserId, recap }) {
     inactive: users.filter((user) => !user.isActive).length,
     byRole: {
       admin: users.filter((user) => user.role === "admin").length,
-      agent: users.filter((user) => user.role === "seller").length,
+      agent: users.filter((user) => user.role === "agent").length,
       buyer: users.filter((user) => user.role === "buyer").length,
     },
     activeByRole: {
       admin: users.filter((user) => user.role === "admin" && user.isActive).length,
-      agent: users.filter((user) => user.role === "seller" && user.isActive).length,
+      agent: users.filter((user) => user.role === "agent" && user.isActive).length,
       buyer: users.filter((user) => user.role === "buyer" && user.isActive).length,
     },
   };
@@ -332,7 +332,7 @@ export default function UserManager({ users, currentUserId, recap }) {
             >
               <option value="">Semua</option>
               <option value="admin">Admin</option>
-              <option value="seller">Penjual/Agen</option>
+              <option value="agent">Penjual/Agen</option>
               <option value="buyer">Pembeli</option>
             </select>
           </div>
@@ -663,7 +663,7 @@ export default function UserManager({ users, currentUserId, recap }) {
                 className="h-10 w-full rounded-lg border border-ag-line bg-white px-3 text-[13px] text-ag-slate focus:border-ag-gold-base focus:outline-none"
               >
                 <option value="buyer">Pembeli</option>
-                <option value="seller">Penjual/Agen</option>
+                <option value="agent">Penjual/Agen</option>
                 <option value="admin">Admin</option>
               </select>
             </div>

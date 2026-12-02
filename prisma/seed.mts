@@ -50,8 +50,8 @@ function slugify(value) {
 
 const ACCOUNTS = [
   { email: "admin@sanggroup.id", password: "admin12345", fullName: "Admin SANG Group", phone: "+6281200000001", role: "admin" },
-  { email: "nadia.prameswari@sanggroup.id", password: "penjual12345", fullName: "Nadia Prameswari", phone: "+6281200110022", role: "seller" },
-  { email: "bima.santoso@sanggroup.id", password: "penjual12345", fullName: "Bima Santoso", phone: "+6281200110033", role: "seller" },
+  { email: "nadia.prameswari@sanggroup.id", password: "penjual12345", fullName: "Nadia Prameswari", phone: "+6281200110022", role: "agent" },
+  { email: "bima.santoso@sanggroup.id", password: "penjual12345", fullName: "Bima Santoso", phone: "+6281200110033", role: "agent" },
   { email: "rani.hartono@gmail.com", password: "pembeli12345", fullName: "Rani Hartono", phone: "+6281357001122", role: "buyer" },
   { email: "arif.setyawan@gmail.com", password: "pembeli12345", fullName: "Arif Setyawan", phone: "+6281212003344", role: "buyer" },
 ];
