@@ -24,3 +24,14 @@ coverage/
 # dari origin/main
 *.log
 src/generated/prisma/
+
+# konfigurasi deployment lokal
+.vercel/
+
+# arsip zip (salinan dari folder sumber, bukan bagian build)
+*.zip
+
+# file sementara/dev yang tidak dipakai aplikasi
+PROMPT-VERIFIKASI.md
+fix-encoding.py
+tmp-*.log
