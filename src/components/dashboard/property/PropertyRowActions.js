@@ -10,7 +10,6 @@ import {
   allowedSaleTransitions,
   LISTING_STATUS,
   labelOf,
-  SALE_STATUS,
 } from "@/lib/dashboard/status-labels";
 import SaleStatusMenu from "./SaleStatusMenu";
 import {
@@ -24,8 +23,10 @@ import {
  * verifikasi / hapus).
  *
  * - "Ubah" membuka form ubah listing; "Ubah status" hanya menampilkan
- *   transisi yang sah (SRS §6.8). Keduanya ditumpuk vertikal (Ubah di atas)
- *   supaya kolom Aksi tetap sempit dan tidak bertabrakan.
+ *   transisi yang sah (SRS §6.8). Keduanya ditumpuk vertikal (Ubah di atas,
+ *   Ubah status di bawah) supaya kolom Aksi tetap sempit dan mudah dipindai
+ *   dari atas ke bawah. Hanya ada satu "Ubah status" yang benar-benar
+ *   menyimpan; tidak ada lagi tombol pratinjau duplikat.
  * - "Kirim untuk verifikasi" tersedia untuk DRAFT, REJECTED, dan HIDDEN.
  * - "Hapus" memakai dialog konfirmasi.
  * - Setiap perubahan dijalankan oleh Server Action, divalidasi ulang di
@@ -102,37 +103,31 @@ export default function PropertyRowActions({ property }) {
   }
 
   return (
-    <div className="flex items-center justify-end gap-1.5">
-      <div className="flex min-w-0 flex-col items-end gap-0.5">
+    <div className="flex items-start justify-end gap-1">
+      {/*
+        Dua aksi utama ditumpuk vertikal (Ubah di atas, Ubah status di bawah)
+        agar kolom Aksi tetap sempit dan mudah dipindai mata dari atas ke bawah.
+        Tombol menu "⋯" diletakkan sejajar dengan baris pertama.
+      */}
+      <div className="flex min-w-0 flex-col items-stretch gap-1">
         <ActionButton
           as="link"
           href={`/dashboard/penjual/properti/${property.id}/ubah`}
-          variant="ghost"
+          variant="outline"
           size="sm"
-          className="!h-7 !px-2 !text-[11.5px] whitespace-nowrap"
+          className="!h-7 w-full !justify-center !px-2 !text-[11.5px] whitespace-nowrap"
         >
           Ubah
         </ActionButton>
+
         <SaleStatusMenu
           property={property}
-          options={transitionsFor(property)}
+          options={canChangeSaleStatus ? transitionsFor(property) : []}
           triggerLabel="Ubah status"
-          onSave={(next) =>
-            toast.push(
-              `Status "${property.title}" akan menjadi ${labelOf(SALE_STATUS, next)} (pratinjau). ` +
-                "Ketersediaan belum tersimpan karena penyimpanan belum aktif.",
-              "info",
-            )
-          }
+          buttonClassName="flex w-full justify-center"
+          onSave={changeStatus}
         />
       </div>
-
-      <SaleStatusMenu
-        property={property}
-        options={canChangeSaleStatus ? transitionsFor(property) : []}
-        triggerLabel="Ubah status"
-        onSave={changeStatus}
-      />
 
       <div className="relative" ref={containerRef}>
         <button

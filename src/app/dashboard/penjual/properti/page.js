@@ -55,7 +55,10 @@ async function PropertyListSection({ searchParams }) {
     <>
       <PropertyToolbar query={query} />
 
-      <section className="overflow-hidden rounded-dash border border-ag-line bg-white shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
+      {/* Tanpa `overflow-hidden`: menu "Ubah status"/aksi lain di baris terakhir
+          akan terpotong. Sudut membulat tetap terjaga lewat header yang ikut
+          terpotong (`rounded-t`) dan pagination di bawah. */}
+      <section className="rounded-dash border border-ag-line bg-white shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ag-line px-4 py-3">
           <p className="text-[13px] text-ag-slate-secondary">
             <span className="font-semibold text-ag-slate">{formatNumber(result.total)}</span>{" "}

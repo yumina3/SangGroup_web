@@ -13,7 +13,13 @@ import { labelOf, SALE_STATUS } from "@/lib/dashboard/status-labels";
  * yang tidak diizinkan tidak muncul sama sekali. Memilih status membuka
  * dialog konfirmasi karena status ketersediaan memengaruhi katalog publik.
  */
-export default function SaleStatusMenu({ property, options, onSave, triggerLabel = "Ubah status" }) {
+export default function SaleStatusMenu({
+  property,
+  options,
+  onSave,
+  triggerLabel = "Ubah status",
+  buttonClassName = "",
+}) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(null);
   const [pending, setPending] = useState(false);
@@ -62,7 +68,7 @@ export default function SaleStatusMenu({ property, options, onSave, triggerLabel
             ? "Ketersediaan hanya bisa diubah bila listing sudah terverifikasi dan belum terjual"
             : undefined
         }
-        className="inline-flex h-7 items-center whitespace-nowrap rounded-dash px-2 text-[11.5px] font-semibold text-ag-gold hover:bg-ag-gold/10 disabled:cursor-not-allowed disabled:text-ag-slate-muted disabled:hover:bg-transparent"
+        className={`inline-flex h-7 items-center whitespace-nowrap rounded-dash px-2 text-[11.5px] font-semibold text-ag-gold hover:bg-ag-gold/10 disabled:cursor-not-allowed disabled:text-ag-slate-muted disabled:hover:bg-transparent ${buttonClassName}`}
       >
         {pending ? "Menyimpan…" : triggerLabel}
       </button>
@@ -71,7 +77,7 @@ export default function SaleStatusMenu({ property, options, onSave, triggerLabel
         <div
           role="menu"
           aria-label={`Ubah ketersediaan ${property.title}`}
-          className="absolute right-0 z-20 mt-1 w-64 rounded-lg border border-ag-line bg-white p-1.5 shadow-lg"
+          className="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-ag-line bg-white p-1.5 shadow-lg"
         >
           <p className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-ag-slate-muted">
             Sekarang: {labelOf(SALE_STATUS, property.saleStatus)}

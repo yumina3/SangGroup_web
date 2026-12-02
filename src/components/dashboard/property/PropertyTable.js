@@ -36,7 +36,7 @@ export default function PropertyTable({ items }) {
             <th scope="col" className="hidden w-[14%] px-4 text-left lg:table-cell">
               Lokasi
             </th>
-            <th scope="col" className="w-[22%] px-2 text-left sm:w-[17%] sm:px-4">
+            <th scope="col" className="w-[20%] px-2 text-left sm:w-[16%] sm:px-4">
               Harga
             </th>
             <th scope="col" className="hidden w-[13%] px-4 text-left md:table-cell">
@@ -45,10 +45,10 @@ export default function PropertyTable({ items }) {
             <th scope="col" className="hidden w-[12%] px-4 text-left md:table-cell">
               Verifikasi
             </th>
-            <th scope="col" className="w-[16%] px-2 text-left sm:w-[12%] sm:px-4">
+            <th scope="col" className="w-[15%] px-2 text-left sm:w-[11%] sm:px-4">
               Pengajuan
             </th>
-            <th scope="col" className="w-[24%] px-2 text-right sm:w-[13%] sm:px-4">
+            <th scope="col" className="w-[23%] px-2 text-right sm:w-[22%] sm:px-4">
               Aksi
             </th>
           </tr>
