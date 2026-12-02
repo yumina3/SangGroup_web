@@ -51,7 +51,7 @@ export default async function BuyerSchedulePage() {
         icon={IconCalendar}
         eyebrow="Akun pembeli"
         title="Jadwal Kunjungan & Survei"
-        description="Setiap pengajuan kunjungan yang Anda kirim ke tim pemasaran, lengkap dengan status dan catatan tindak lanjut. Jam pasti janji temu dikonfirmasi lewat kontak resmi."
+        description="Setiap pengajuan kunjungan yang Anda kirim ke tim pemasaran, termasuk waktu yang diajukan dan jadwal yang dikonfirmasi agen."
         counterLabel="Kunjungan"
         counterValue={result.ok ? visits.length : "—"}
         primary={{ href: "/kontak", label: "Ajukan Kunjungan" }}
@@ -82,7 +82,7 @@ export default async function BuyerSchedulePage() {
               total pengajuan.
             </p>
             <Link
-              href="/sang-dipa#spesifikasi"
+              href="/properti"
               className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.08em] text-brand-deep no-underline hover:text-brand-gold"
             >
               Lihat Unit

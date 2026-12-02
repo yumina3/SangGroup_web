@@ -8,9 +8,7 @@ import { logger } from "@/lib/logging/logger";
  * Pengajuan pembeli (kunjungan & minat beli) beserta riwayat statusnya.
  *
  * Data dibaca dari `property_inquiries` dan `inquiry_updates` di Supabase.
- * Tanggal kunjungan belum disimpan sebagai kolom tersendiri, jadi jadwal yang
- * tampil ke pembeli hanya berasal dari catatan tindak lanjut agen — tidak ada
- * jadwal yang dikarang di tampilan.
+ * Jadwal usulan dan tawaran harga dibaca dari kolom persisten pada pengajuan.
  */
 
 const INQUIRY_SELECT = Prisma.sql`
@@ -18,6 +16,9 @@ const INQUIRY_SELECT = Prisma.sql`
   i.inquiry_type::text AS "type",
   i.status::text AS "status",
   i.message,
+  i.proposed_visit_at AS "proposedVisitAt",
+  i.scheduled_at AS "scheduledAt",
+  i.offer_price::text AS "offerPrice",
   i.created_at AS "createdAt",
   i.updated_at AS "updatedAt",
   p.id::text AS "propertyId",
@@ -75,6 +76,9 @@ function mapInquiry(row, updates) {
     type: row.type,
     status: row.status,
     message: row.message,
+    proposedVisitAt: row.proposedVisitAt,
+    scheduledAt: row.scheduledAt,
+    offerPrice: row.offerPrice == null ? null : Number(row.offerPrice),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     property: {
@@ -97,7 +101,7 @@ function mapInquiry(row, updates) {
       createdAt: update.createdAt,
     })),
     scheduleNote: scheduleUpdate?.note ?? null,
-    scheduleAt: scheduleUpdate?.createdAt ?? null,
+    scheduleAt: row.scheduledAt ?? row.proposedVisitAt ?? scheduleUpdate?.createdAt ?? null,
   };
 }
 

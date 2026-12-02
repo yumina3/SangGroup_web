@@ -15,7 +15,7 @@ export const instant = false;
  * `/dashboard/penjual` memakai sidebar dan topbar yang sama.
  */
 export default async function AgentLayout({ children }) {
-  const profile = await requireRole("agent", "/dashboard/penjual");
+  const profile = await requireRole("seller", "/dashboard/penjual");
 
   // Data contoh dashboard tetap dipakai sampai modul properti tersambung,
   // tetapi identitas yang tampil diambil dari profil yang sedang login.

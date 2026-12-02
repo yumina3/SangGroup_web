@@ -6,7 +6,7 @@ import { z } from "zod";
  */
 
 export const BUSINESS_STATUSES = ["tersedia", "dipesan", "terjual"];
-export const VERIFICATION_STATUSES = ["pending", "approved", "rejected"];
+export const VERIFICATION_STATUSES = ["draft", "pending", "approved", "rejected", "hidden"];
 export const INQUIRY_TYPES = ["kunjungan", "minat_beli"];
 export const INQUIRY_STATUSES = [
   "menunggu",
@@ -16,7 +16,7 @@ export const INQUIRY_STATUSES = [
   "dibatalkan",
   "ditolak",
 ];
-export const USER_ROLES = ["buyer", "agent", "admin"];
+export const USER_ROLES = ["buyer", "seller", "admin"];
 
 const text = (label, min, max) =>
   z
@@ -61,7 +61,7 @@ const propertyFields = {
     .trim()
     .max(5000, { error: "Deskripsi maksimal 5000 karakter" })
     .default(""),
-  price: wholeNumber("Harga", 0, 500_000_000_000),
+  price: wholeNumber("Harga", 1, 500_000_000_000),
   landArea: wholeNumber("Luas tanah", 1, 1_000_000),
   buildingArea: wholeNumber("Luas bangunan", 1, 1_000_000),
   bedrooms: wholeNumber("Kamar tidur", 0, 20).default(0),
@@ -72,6 +72,7 @@ const propertyFields = {
   address: text("Alamat", 5, 250),
   latitude: coordinate("Latitude", -90, 90),
   longitude: coordinate("Longitude", -180, 180),
+  submitForVerification: z.boolean().optional().default(true),
 };
 
 const coordinatePair = (value) => {
@@ -95,6 +96,23 @@ export const businessStatusSchema = z.object({
   businessStatus: z.enum(BUSINESS_STATUSES, { error: "Status bisnis tidak dikenal" }),
 });
 
+export const contactMessageSchema = z.object({
+  name: text("Nama", 3, 120),
+  phone: z.string().trim().min(8, { error: "Nomor WhatsApp tidak valid" }).max(30),
+  email: z.string().trim().email({ error: "Alamat email tidak valid" }).max(254),
+  projectName: text("Perumahan", 2, 160),
+  message: text("Pesan", 5, 2000),
+});
+
+export const contactMessageUpdateSchema = z.object({
+  status: z.enum(["new", "read", "follow_up", "done"], { error: "Status pesan tidak dikenal" }),
+  adminNote: z.string().trim().max(1000).optional().default(""),
+});
+
+export const moderationSchema = z.object({
+  note: z.string().trim().min(5, { error: "Alasan moderasi wajib diisi minimal 5 karakter" }).max(500),
+});
+
 export const verificationSchema = z
   .object({
     decision: z.enum(["approved", "rejected"], { error: "Keputusan tidak dikenal" }),
@@ -107,23 +125,49 @@ export const verificationSchema = z
 
 // --- Pengajuan ----------------------------------------------------------
 
-export const inquiryCreateSchema = z.object({
-  propertyId: z.string().uuid({ error: "Properti tidak valid" }),
-  inquiryType: z.enum(INQUIRY_TYPES, { error: "Jenis pengajuan harus kunjungan atau minat_beli" }),
-  message: z
-    .string()
-    .trim()
-    .max(1000, { error: "Pesan maksimal 1000 karakter" })
-    .optional()
-    .default(""),
-});
+export const inquiryCreateSchema = z
+  .object({
+    propertyId: z.string().uuid({ error: "Properti tidak valid" }),
+    inquiryType: z.enum(INQUIRY_TYPES, { error: "Jenis pengajuan harus kunjungan atau minat_beli" }),
+    message: z
+      .string()
+      .trim()
+      .max(1000, { error: "Pesan maksimal 1000 karakter" })
+      .optional()
+      .default(""),
+    proposedVisitAt: z.coerce.date().optional(),
+    offerPrice: z.coerce.number().int().positive({ error: "Tawaran harga harus lebih dari 0" }).max(500_000_000_000).optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.inquiryType === "kunjungan") {
+      if (!value.proposedVisitAt) {
+        context.addIssue({ code: "custom", path: ["proposedVisitAt"], message: "Tanggal dan jam kunjungan wajib diisi" });
+      } else if (value.proposedVisitAt.getTime() <= Date.now()) {
+        context.addIssue({ code: "custom", path: ["proposedVisitAt"], message: "Jadwal kunjungan harus di masa mendatang" });
+      }
+      if (value.offerPrice !== undefined) {
+        context.addIssue({ code: "custom", path: ["offerPrice"], message: "Tawaran harga hanya untuk pengajuan minat beli" });
+      }
+    }
+  });
 
-export const inquiryStatusSchema = z.object({
-  status: z.enum(["dihubungi", "kunjungan_dijadwalkan", "selesai", "ditolak"], {
-    error: "Status tujuan tidak dikenal",
-  }),
-  note: z.string().trim().max(500, { error: "Catatan maksimal 500 karakter" }).optional(),
-});
+export const inquiryStatusSchema = z
+  .object({
+    status: z.enum(["dihubungi", "kunjungan_dijadwalkan", "selesai", "ditolak"], {
+      error: "Status tujuan tidak dikenal",
+    }),
+    note: z.string().trim().min(5, { error: "Catatan tindak lanjut minimal 5 karakter" }).max(500, { error: "Catatan maksimal 500 karakter" }),
+    scheduledAt: z.coerce.date().optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.status === "kunjungan_dijadwalkan") {
+      if (!value.scheduledAt) {
+        context.addIssue({ code: "custom", path: ["scheduledAt"], message: "Tanggal dan jam kunjungan wajib diisi" });
+      } else if (value.scheduledAt.getTime() <= Date.now()) {
+        context.addIssue({ code: "custom", path: ["scheduledAt"], message: "Jadwal harus berada di masa mendatang" });
+      }
+    }
+  });
 
 export const inquiryCancelSchema = z.object({
   reason: z.string().trim().max(500, { error: "Alasan maksimal 500 karakter" }).optional(),
@@ -183,7 +227,7 @@ export const staffCreateSchema = z.object({
     .trim()
     .regex(/^\+62[0-9]{8,13}$/, { error: "Nomor WhatsApp tidak valid" })
     .optional(),
-  role: z.enum(["agent", "admin"], { error: "Role staf harus agent atau admin" }),
+  role: z.enum(["seller", "admin"], { error: "Role staf harus agent atau admin" }),
 });
 
 export const profileUpdateSchema = z.object({
@@ -191,7 +235,8 @@ export const profileUpdateSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(/^\+62[0-9]{8,13}$/, { error: "Nomor WhatsApp tidak valid" })
+    .regex(/^\+62[0-9]{8,13}$/, { error: "Nomor WhatsApp harus menggunakan format +62" })
+    .nullable()
     .optional(),
 });
 
@@ -227,4 +272,17 @@ export const pushSubscriptionSchema = z.object({
 
 export const pushUnsubscribeSchema = z.object({
   endpoint: z.string().trim().url({ error: "Endpoint subscription tidak valid" }).max(2000),
+});
+
+export const imageOrderSchema = z.object({ imageIds: z.array(z.string().uuid()).min(1).max(8) });
+
+
+export const imageUploadSchema = z.object({
+  contentType: z.enum(["image/jpeg", "image/png"]),
+  sizeBytes: z.number().int().positive().max(2 * 1024 * 1024),
+});
+
+export const imageCompleteSchema = imageUploadSchema.extend({
+  storagePath: z.string().min(10).max(500),
+  altText: z.string().max(300).optional().default(""),
 });

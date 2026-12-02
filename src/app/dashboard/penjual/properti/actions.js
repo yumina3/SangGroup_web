@@ -20,7 +20,7 @@ import { propertyCreateSchema, propertyUpdateSchema } from "@/lib/validators/dom
  */
 export async function savePropertyAction({ mode, propertyId, values }) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "agent") {
+  if (!user || user.role !== "seller") {
     return { ok: false, formError: "Sesi berakhir. Silakan masuk kembali.", fieldErrors: {} };
   }
 
@@ -55,7 +55,7 @@ export async function savePropertyAction({ mode, propertyId, values }) {
 /** Kirim ulang listing yang ditolak ke verifikasi. */
 export async function submitPropertyAction(propertyId) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "agent") {
+  if (!user || user.role !== "seller") {
     return { ok: false, formError: "Sesi berakhir. Silakan masuk kembali." };
   }
 
@@ -74,7 +74,7 @@ const LEGACY_SALE_TO_SRS = { AVAILABLE: "tersedia", BOOKED: "dipesan", SOLD: "te
 /** Ubah status bisnis unit (dipanggil UI dengan label lama). */
 export async function changeSaleStatusAction(propertyId, saleStatus) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "agent") {
+  if (!user || user.role !== "seller") {
     return { ok: false, formError: "Sesi berakhir. Silakan masuk kembali." };
   }
 
@@ -93,7 +93,7 @@ export async function changeSaleStatusAction(propertyId, saleStatus) {
 /** Hapus listing (hanya pending/rejected tanpa pengajuan). */
 export async function deletePropertyAction(propertyId) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "agent") {
+  if (!user || user.role !== "seller") {
     return { ok: false, formError: "Sesi berakhir. Silakan masuk kembali." };
   }
 

@@ -25,7 +25,7 @@ import BuyerMenu from "./BuyerMenu";
 export const SITE_NAV = [
   { label: "Home", href: "/", hash: "" },
   { label: "About", href: "/about", hash: "" },
-  { label: "Products", href: "/sang-dipa", hash: "" },
+  { label: "Products", href: "/properti", hash: "" },
   { label: "Facilities", href: "/fasilitas", hash: "" },
   { label: "Location", href: "/lokasi", hash: "" },
   { label: "News", href: "/berita", hash: "" },

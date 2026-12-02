@@ -84,7 +84,7 @@ export const getCurrentUser = cache(async () => {
  */
 export const HOME_BY_ROLE = {
   buyer: "/akun",
-  agent: "/dashboard/penjual",
+  seller: "/dashboard/penjual",
   admin: "/dashboard/admin",
 };
 

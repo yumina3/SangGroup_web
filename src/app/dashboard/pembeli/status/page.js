@@ -57,7 +57,7 @@ function EmptyState() {
         setiap pengajuan akan tampil di halaman ini.
       </p>
       <Link
-        href="/sang-dipa#spesifikasi"
+        href="/properti"
         className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-brand-deep px-4 text-[11px] font-bold uppercase tracking-[0.08em] text-brand-cream no-underline transition-colors hover:bg-brand-alt"
       >
         Jelajahi Properti

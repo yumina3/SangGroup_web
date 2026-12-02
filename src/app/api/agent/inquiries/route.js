@@ -4,7 +4,7 @@ import { listAgentInquiries } from "@/lib/services/inquiries";
 
 /** Pengajuan atas listing milik agen (FR-35). */
 export const GET = withRoute(async (request) => {
-  const user = await requireApiUser(["agent"]);
+  const user = await requireApiUser(["seller"]);
   const { searchParams } = request.nextUrl;
   const { page, pageSize } = readPagination(searchParams, { defaultSize: 20 });
 

@@ -1,4 +1,5 @@
 import { KONTAK } from "@/lib/site/kontak";
+import ContactMessageForm from "@/components/site/ContactMessageForm";
 
 export const metadata = {
   title: "Kontak",
@@ -16,10 +17,7 @@ export const metadata = {
  * Navbar dan footer dipasang oleh layout grup (site), bukan di sini.
  */
 export default function KontakPage() {
-  const inputClass =
-    "h-11 w-full rounded-lg border border-gray-200 bg-white px-3 font-sans text-[12.5px] text-[#1b2a22] placeholder:text-gray-400 focus:border-[#c5a869] focus:outline-none focus:ring-[3px] focus:ring-[#c5a869]/15";
-  const labelClass =
-    "font-sans text-[10px] font-bold uppercase tracking-[0.1em] text-gray-500";
+
 
   return (
     <>
@@ -73,88 +71,7 @@ export default function KontakPage() {
                 {KONTAK.form.title}
               </h2>
 
-              <form className="mt-5 flex flex-col gap-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="k-nama" className={labelClass}>
-                      {KONTAK.form.nameLabel}
-                    </label>
-                    <input
-                      id="k-nama"
-                      name="nama"
-                      type="text"
-                      autoComplete="name"
-                      placeholder={KONTAK.form.namePlaceholder}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="k-wa" className={labelClass}>
-                      {KONTAK.form.phoneLabel}
-                    </label>
-                    <input
-                      id="k-wa"
-                      name="whatsapp"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      placeholder={KONTAK.form.phonePlaceholder}
-                      className={inputClass}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="k-email" className={labelClass}>
-                    {KONTAK.form.emailLabel}
-                  </label>
-                  <input
-                    id="k-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder={KONTAK.form.emailPlaceholder}
-                    className={inputClass}
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="k-cluster" className={labelClass}>
-                    {KONTAK.form.clusterLabel}
-                  </label>
-                  <select id="k-cluster" name="cluster" className={inputClass}>
-                    {KONTAK.form.clusters.map((cluster) => (
-                      <option key={cluster} value={cluster}>
-                        {cluster}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="k-pesan" className={labelClass}>
-                    {KONTAK.form.messageLabel}
-                  </label>
-                  <textarea
-                    id="k-pesan"
-                    name="pesan"
-                    rows={4}
-                    placeholder={KONTAK.form.messagePlaceholder}
-                    className="w-full resize-none rounded-lg border border-gray-200 bg-white px-3 py-2.5 font-sans text-[12.5px] text-[#1b2a22] placeholder:text-gray-400 focus:border-[#c5a869] focus:outline-none focus:ring-[3px] focus:ring-[#c5a869]/15"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="mt-1 inline-flex h-11 items-center justify-center rounded-md bg-[#0d3b2e] font-sans text-[10px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#134e3f]"
-                >
-                  {KONTAK.form.submit}
-                </button>
-
-                <p className="font-sans text-[9.5px] text-gray-400">
-                  {KONTAK.form.privacy}
-                </p>
-              </form>
+              <ContactMessageForm form={KONTAK.form} />
             </div>
           </div>
         </div>

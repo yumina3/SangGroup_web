@@ -1,7 +1,7 @@
 import "server-only";
 
 import { logAuth } from "@/lib/logging/logger";
-import { consume, reset, RATE_LIMITS } from "./rate-limit";
+import { consumeShared, resetShared, RATE_LIMITS } from "./rate-limit";
 import { findProfileById } from "./profile";
 import { createSessionForProfile } from "./session";
 import {
@@ -58,7 +58,7 @@ export async function loginForPortal({ role, formData }) {
 
   const email = parsed.data.email;
   const rateKey = `${role}-login:${email}`;
-  const limit = consume(rateKey, RATE_LIMITS.login);
+  const limit = await consumeShared(rateKey, RATE_LIMITS.login);
   if (!limit.ok) {
     return fail(
       `Terlalu banyak percobaan masuk. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
@@ -124,7 +124,7 @@ export async function loginForPortal({ role, formData }) {
     return fail("Sesi tidak dapat dibuat. Coba lagi.");
   }
 
-  reset(rateKey);
+  await resetShared(rateKey);
   logAuth("login_success", { userId: profile.id, role: profile.role });
 
   return {

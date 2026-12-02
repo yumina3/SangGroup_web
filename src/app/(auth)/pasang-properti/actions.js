@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 
-import { consume, reset, RATE_LIMITS } from "@/lib/auth/rate-limit";
+import { consumeShared, resetShared, RATE_LIMITS } from "@/lib/auth/rate-limit";
 import { upsertAgentProfile } from "@/lib/auth/profile";
 import { signUpAccount } from "@/lib/auth/supabase-server";
 import { logAuth } from "@/lib/logging/logger";
@@ -38,7 +38,7 @@ export async function registerAgentAction(_prevState, formData) {
 
   const { fullName, agencyName, email, phone, password } = parsed.data;
   const rateKey = `register-agent:${email}`;
-  const limit = consume(rateKey, RATE_LIMITS.register);
+  const limit = await consumeShared(rateKey, RATE_LIMITS.register);
   if (!limit.ok) {
     return {
       ok: false,
@@ -91,7 +91,7 @@ export async function registerAgentAction(_prevState, formData) {
     };
   }
 
-  reset(rateKey);
+  await resetShared(rateKey);
   logAuth("register_success", {
     userId: profileResult.profile.id,
     role: profileResult.profile.role,

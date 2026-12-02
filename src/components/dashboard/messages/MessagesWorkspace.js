@@ -131,7 +131,7 @@ export default function MessagesWorkspace({ conversations, initialContactId }) {
     localIdRef.current += 1;
     const message = {
       id: `local-${active.id}-${localIdRef.current}`,
-      from: "agent",
+      from: "seller",
       body: text,
       timeLabel: "Baru saja",
       status: "sent",
@@ -519,7 +519,7 @@ export default function MessagesWorkspace({ conversations, initialContactId }) {
 }
 
 function MessageBubble({ message }) {
-  const mine = message.from === "agent";
+  const mine = message.from === "seller";
 
   return (
     <div

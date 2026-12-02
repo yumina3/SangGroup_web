@@ -8,7 +8,7 @@ import {
   IconHourglass,
 } from "@/components/dashboard/icons";
 import StatusBadge from "@/components/dashboard/StatusBadge";
-import { formatDate, formatDateTime } from "@/lib/dashboard/format";
+import { formatDate, formatDateTime, formatRupiah } from "@/lib/dashboard/format";
 import {
   inquiryStatusMeta,
   inquiryTypeMeta,
@@ -47,9 +47,8 @@ function dateParts(value) {
 /**
  * Satu pengajuan kunjungan/minat beli milik pembeli.
  *
- * Tanggal pada kartu adalah tanggal pengajuan, bukan janji temu. Jadwal pasti
- * belum tersimpan di database, jadi pembeli diarahkan mengonfirmasi lewat
- * kontak resmi alih-alih menampilkan jam yang tidak akurat.
+ * Jadwal usulan pembeli dan jadwal yang dikonfirmasi agen berasal dari kolom
+ * persisten `proposedVisitAt` dan `scheduledAt`.
  */
 export default function BuyerVisitCard({ inquiry }) {
   const status = inquiryStatusMeta(inquiry.status);
@@ -116,6 +115,20 @@ export default function BuyerVisitCard({ inquiry }) {
         </div>
       ) : null}
 
+      {isVisit && (inquiry.scheduledAt || inquiry.proposedVisitAt || inquiry.scheduleAt) ? (
+        <div className="mt-3 rounded-md border border-brand-line bg-brand-cream/50 p-3.5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted">{inquiry.scheduledAt ? "Jadwal kunjungan dikonfirmasi agen" : "Waktu kunjungan yang diajukan"}</p>
+          <p className="mt-1 text-sm font-semibold text-brand-ink">{formatDateTime(inquiry.scheduledAt || inquiry.proposedVisitAt || inquiry.scheduleAt)}</p>
+        </div>
+      ) : null}
+
+      {inquiry.offerPrice ? (
+        <div className="mt-3 rounded-md border border-brand-line bg-brand-cream/50 p-3.5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted">Tawaran harga Anda</p>
+          <p className="mt-1 text-sm font-semibold text-brand-ink">{formatRupiah(inquiry.offerPrice)}</p>
+        </div>
+      ) : null}
+
       {agentNote ? (
         <div className="mt-3 rounded-md border border-brand-line bg-brand-cream/50 p-3.5">
           <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-muted">
@@ -165,7 +178,7 @@ export default function BuyerVisitCard({ inquiry }) {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="inline-flex items-center gap-1.5 text-[10.5px] text-muted">
           <IconClock size={13} />
-          Jam pasti janji temu dikonfirmasi lewat {KONTAK.channels[0]?.value}
+          {inquiry.scheduledAt ? "Jadwal sudah dikonfirmasi agen" : "Jadwal akan diperbarui oleh agen"}
         </p>
         <Link
           href="/kontak"

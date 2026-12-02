@@ -1,5 +1,6 @@
 import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+import "leaflet/dist/leaflet.css";
 
 /**
  * Plus Jakarta Sans dipakai untuk seluruh aplikasi, situs publik maupun

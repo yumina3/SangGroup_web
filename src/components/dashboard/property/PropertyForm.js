@@ -4,11 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import ActionButton from "@/components/dashboard/ActionButton";
 import InfoNotice from "@/components/dashboard/InfoNotice";
-import Modal from "@/components/dashboard/Modal";
 import Panel from "@/components/dashboard/Panel";
 import { useToast } from "@/components/dashboard/Toast";
 import MapPickerClient from "@/components/dashboard/property/MapPickerClient";
 import PhotoUploader from "@/components/dashboard/property/PhotoUploader";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import PropertyField, {
   PropertySelect,
   PropertyTextarea,
@@ -17,7 +17,6 @@ import { formatRupiah } from "@/lib/dashboard/format";
 import {
   changedKeyFields,
   submissionOptions,
-  validatePropertyForm,
 } from "@/lib/validators/property";
 
 function emptyForm() {
@@ -68,9 +67,7 @@ function formFromProperty(property) {
  * (`validatePropertyForm`), lalu opsi simpan menampilkan status yang akan
  * disimpan.
  *
- * Simpan belum menyentuh database (modul Prisma properti belum tersambung),
- * jadi hasilnya selalu pesan jujur "belum tersimpan" — bukan pemberitahuan
- * "berhasil" palsu. Tombol simpan mengikuti status listing: draft hanya untuk
+ * Penyimpanan listing terhubung ke API Prisma. Tombol simpan mengikuti status listing: draft hanya untuk
  * DRAFT, "kirim verifikasi" untuk draft/ditolak/terverifikasi/disembunyikan,
  * dan seluruh form dikunci selama PENDING (admin sedang memeriksa).
  */
@@ -81,7 +78,6 @@ export default function PropertyForm({ mode = "create", property = null }) {
   const [form, setForm] = useState(() =>
   property ? formFromProperty(property) : emptyForm());
   const [errors, setErrors] = useState({});
-  const [saved, setSaved] = useState(null);
   // State untuk data proyek dan kategori dari API
   const [projects, setProjects] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -153,43 +149,31 @@ export default function PropertyForm({ mode = "create", property = null }) {
   }
 
   async function uploadPhotos(propertyId) {
-  const pendingFiles = photoFiles.filter(
-    (file) => !uploadedFiles.includes(file)
-  );
-  for (const file of pendingFiles) {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("altText", file.name);
-    const response = await fetch(
-      `/api/agent/properties/${propertyId}/images`,
-      {
-        method: "POST",
-        body: formData,
-      }
-    );
-    const result = await response.json();
-    if (!response.ok) {
-      throw new Error(
-        result.error?.message ||
-        result.message ||
-        `Gagal mengunggah foto ${file.name}.`
-      );
-    }
-    setUploadedFiles((current) => [...current, file]);
+    const pendingFiles = photoFiles.filter((file) => !uploadedFiles.includes(file));
+    if (!pendingFiles.length) return;
+    const supabase = createSupabaseBrowserClient();
+    for (const file of pendingFiles) {
+      const signResponse = await fetch(`/api/agent/properties/${propertyId}/images/sign`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentType: file.type, sizeBytes: file.size }),
+      });
+      const signResult = await signResponse.json();
+      if (!signResponse.ok) throw new Error(signResult?.error?.message || `Gagal menyiapkan unggahan ${file.name}.`);
+      const { storagePath, token, bucket } = signResult.data;
+      const { error: uploadError } = await supabase.storage.from(bucket).uploadToSignedUrl(storagePath, token, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw new Error(`Gagal mengunggah ${file.name}: ${uploadError.message}`);
+      const completeResponse = await fetch(`/api/agent/properties/${propertyId}/images/complete`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storagePath, contentType: file.type, sizeBytes: file.size, altText: file.name }),
+      });
+      const completeResult = await completeResponse.json();
+      if (!completeResponse.ok) throw new Error(completeResult?.error?.message || `Gagal menyimpan metadata ${file.name}.`);
+      setUploadedFiles((current) => [...current, file]);
     }
   }
 
   async function submit(submission) {
     if (locked || submitting) return;
-
-    // Backend belum mendukung penyimpanan draft.
-    if (submission === "DRAFT") {
-      toast.push(
-        "Penyimpanan draft belum tersedia. Silakan kirim untuk verifikasi.",
-        "danger",
-      );
-      return;
-    }
 
     // Validasi dasar sebelum mengirim ke API.
     if (!form.projectId || !form.categoryId) {
@@ -213,6 +197,7 @@ export default function PropertyForm({ mode = "create", property = null }) {
       address: form.address.trim(),
       latitude: form.latitude === "" ? null : Number(form.latitude),
       longitude: form.longitude === "" ? null : Number(form.longitude),
+      submitForVerification: submission !== "DRAFT",
     };
 
     setSubmitting(true);
@@ -426,7 +411,7 @@ export default function PropertyForm({ mode = "create", property = null }) {
 
         <Panel title="Foto properti" description="Maksimal 8 foto, JPG/PNG, 2 MB per foto.">
           <div className="mt-4">
-            <PhotoUploader onFilesChange={handlePhotoFilesChange} />
+            <PhotoUploader propertyId={property?.id ?? null} initialImages={property?.images ?? []} onFilesChange={handlePhotoFilesChange} disabled={locked} />
           </div>
         </Panel>
 
@@ -521,7 +506,7 @@ export default function PropertyForm({ mode = "create", property = null }) {
               variant="forest"
               type="button"
               onClick={() => submit("DRAFT")}
-              disabled={locked}
+              disabled={locked || submitting}
             >
               Simpan sebagai draft
             </ActionButton>
@@ -585,28 +570,6 @@ export default function PropertyForm({ mode = "create", property = null }) {
           </ul>
         </Panel>
 
-        {saved ? (
-          <Modal
-            open
-            onClose={() => setSaved(null)}
-            title={saved.submission === "DRAFT" ? "Draft belum tersimpan" : "Belum terkirim"}
-            description="Modul database properti belum tersambung ke aplikasi."
-            footer={
-              <ActionButton variant="outline" size="md" onClick={() => setSaved(null)}>
-                Tutup
-              </ActionButton>
-            }
-          >
-            <p className="text-[13px] leading-relaxed text-ag-slate-secondary">
-              Data formulir sudah lolos validasi. Setelah penyimpanan aktif, listing akan disimpan
-              sebagai{" "}
-              <strong className="font-semibold text-ag-slate">
-                {saved.submission === "DRAFT" ? "draft" : "menunggu verifikasi"}
-              </strong>{" "}
-              — tidak ada yang tercatat ke sistem saat ini.
-            </p>
-          </Modal>
-        ) : null}
         </aside>
       </fieldset>
     </div>

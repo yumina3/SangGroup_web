@@ -4,7 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/lib/db/client";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { logger } from "@/lib/logging/logger";
-import { enqueueAll, NOTIFICATION_TYPES } from "@/lib/services/notifications";
+import { createNotificationsFor, enqueueAll, NOTIFICATION_TYPES } from "@/lib/services/notifications";
 import { deletePropertyImageFile, publicImageUrl } from "@/lib/storage/supabase-storage";
 import { slugify } from "@/lib/slug";
 
@@ -23,14 +23,23 @@ import { slugify } from "@/lib/slug";
 export const ACTIVE_INQUIRY_STATUSES = ["menunggu", "dihubungi", "kunjungan_dijadwalkan"];
 
 const LISTING_INCLUDE = {
-  project: { select: { id: true, name: true, slug: true, address: true } },
+  project: {
+  select: {
+    id: true,
+    name: true,
+    slug: true,
+    address: true,
+    latitude: true,
+    longitude: true
+  },
+},
   category: { select: { id: true, name: true, slug: true } },
   owner: { select: { id: true, fullName: true } },
   images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
 };
 
 const CARD_INCLUDE = {
-  project: { select: { id: true, name: true, slug: true } },
+  project: { select: { id: true, name: true, slug: true, latitude: true, longitude: true } },
   category: { select: { id: true, name: true, slug: true } },
   images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
   _count: {
@@ -172,6 +181,7 @@ export async function listPublicProperties({
             { title: { contains: q, mode: "insensitive" } },
             { description: { contains: q, mode: "insensitive" } },
             { address: { contains: q, mode: "insensitive" } },
+            { city: { contains: q, mode: "insensitive" } },
           ],
         }
       : {}),
@@ -314,19 +324,41 @@ export async function createProperty(ownerId, input) {
 
   const slug = await uniquePropertySlug(input.title);
 
-  const created = await db.property.create({
-    data: {
-      ...propertyWriteData(input),
-      ownerId,
-      projectId: input.projectId,
-      categoryId: input.categoryId,
-      slug,
-      verificationStatus: "pending",
-      businessStatus: "tersedia",
-    },
+  const adminIds = await db.profile.findMany({
+    where: { role: "admin", isActive: true },
     select: { id: true },
   });
 
+  const { created, notificationIds } = await db.$transaction(async (tx) => {
+    const verificationStatus = input.submitForVerification === false ? "draft" : "pending";
+    const property = await tx.property.create({
+      data: {
+        ...propertyWriteData(input),
+        ownerId,
+        projectId: input.projectId,
+        categoryId: input.categoryId,
+        slug,
+        verificationStatus,
+        businessStatus: "tersedia",
+      },
+      select: { id: true, title: true },
+    });
+
+    const notifications = verificationStatus === "pending"
+      ? await createNotificationsFor(tx, adminIds.map((admin) => admin.id), (userId) => ({
+          userId,
+          type: NOTIFICATION_TYPES.PROPERTY_SUBMITTED,
+          title: "Listing baru menunggu verifikasi",
+          body: `${property.title} dikirim untuk diperiksa oleh admin.`,
+          url: "/dashboard/admin/properti",
+          dedupeKey: `property:${property.id}:submitted:${userId}`,
+        }))
+      : [];
+
+    return { created: property, notificationIds: notifications };
+  });
+
+  await enqueueAll(notificationIds);
   logger.info({ event: "property.created", propertyId: created.id, ownerId }, "Listing dibuat");
   return getAgentProperty(ownerId, created.id);
 }
@@ -356,6 +388,9 @@ export async function updateProperty(agentId, propertyId, input) {
   if (!current) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
   }
+  if (current.verificationStatus === "pending") {
+    throw new AppError(ERROR_CODES.CONFLICT, "Listing sedang dalam antrean verifikasi dan tidak dapat diubah.", { status: 409 });
+  }
 
   const data = propertyWriteData(input);
 
@@ -370,22 +405,42 @@ export async function updateProperty(agentId, propertyId, input) {
     return String(current[field] ?? "") !== String(input[field] ?? "");
   });
 
+  const resubmitting = ["draft", "rejected", "hidden"].includes(current.verificationStatus)
+    && input.submitForVerification === true;
   const backToVerification = current.verificationStatus === "approved" && keyChanged;
+  const nextVerificationStatus = backToVerification || resubmitting
+    ? "pending"
+    : current.verificationStatus;
+  const adminIds = nextVerificationStatus === "pending" && current.verificationStatus !== "pending"
+    ? await db.profile.findMany({ where: { role: "admin", isActive: true }, select: { id: true } })
+    : [];
 
-  await db.property.update({
-    where: { id: propertyId },
-    data: {
-      ...data,
-      ...(backToVerification
-        ? {
-            verificationStatus: "pending",
-            verificationNote: null,
-            verifiedAt: null,
-            verifiedById: null,
-          }
-        : {}),
-    },
+  const notificationIds = await db.$transaction(async (tx) => {
+    await tx.property.update({
+      where: { id: propertyId },
+      data: {
+        ...data,
+        ...(backToVerification || resubmitting
+          ? {
+              verificationStatus: "pending",
+              verificationNote: null,
+              verifiedAt: null,
+              verifiedById: null,
+            }
+          : {}),
+      },
+    });
+    if (!adminIds.length) return [];
+    return createNotificationsFor(tx, adminIds.map((admin) => admin.id), (userId) => ({
+      userId,
+      type: NOTIFICATION_TYPES.PROPERTY_SUBMITTED,
+      title: "Listing menunggu verifikasi ulang",
+      body: "Perubahan listing dikirim untuk diperiksa oleh admin.",
+      url: "/dashboard/admin/properti",
+      dedupeKey: `property:${propertyId}:resubmitted:${Date.now()}:${userId}`,
+    }));
   });
+  await enqueueAll(notificationIds);
 
   return getAgentProperty(agentId, propertyId);
 }
@@ -400,19 +455,26 @@ export async function resubmitProperty(agentId, propertyId) {
   if (!current) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
   }
-  if (current.verificationStatus === "approved") {
-    throw new AppError(ERROR_CODES.CONFLICT, "Listing ini sudah disetujui.", { status: 409 });
+  if (!["draft", "rejected", "hidden"].includes(current.verificationStatus)) {
+    throw new AppError(ERROR_CODES.CONFLICT, "Hanya draft, listing ditolak, atau listing disembunyikan yang dapat dikirim untuk verifikasi.", { status: 409 });
   }
 
-  await db.property.update({
-    where: { id: propertyId },
-    data: {
-      verificationStatus: "pending",
-      verificationNote: null,
-      verifiedAt: null,
-      verifiedById: null,
-    },
+  const admins = await db.profile.findMany({ where: { role: "admin", isActive: true }, select: { id: true } });
+  const notificationIds = await db.$transaction(async (tx) => {
+    await tx.property.update({
+      where: { id: propertyId },
+      data: { verificationStatus: "pending", verificationNote: null, verifiedAt: null, verifiedById: null },
+    });
+    return createNotificationsFor(tx, admins.map((admin) => admin.id), (userId) => ({
+      userId,
+      type: NOTIFICATION_TYPES.PROPERTY_SUBMITTED,
+      title: "Listing menunggu verifikasi",
+      body: "Listing dikirim ulang untuk diperiksa oleh admin.",
+      url: "/dashboard/admin/properti",
+      dedupeKey: `property:${propertyId}:resubmitted:${Date.now()}:${userId}`,
+    }));
   });
+  await enqueueAll(notificationIds);
 
   return getAgentProperty(agentId, propertyId);
 }
@@ -428,10 +490,13 @@ export async function updateBusinessStatus(agentId, propertyId, businessStatus) 
   const db = getDb();
   const current = await db.property.findFirst({
     where: { id: propertyId, ownerId: agentId },
-    select: { id: true, businessStatus: true },
+    select: { id: true, businessStatus: true, verificationStatus: true },
   });
   if (!current) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
+  }
+  if (current.verificationStatus !== "approved") {
+    throw new AppError(ERROR_CODES.CONFLICT, "Status ketersediaan hanya dapat diubah pada listing yang sudah terverifikasi.", { status: 409 });
   }
   if (!(BUSINESS_TRANSITIONS[current.businessStatus] ?? []).includes(businessStatus)) {
     throw new AppError(
@@ -441,7 +506,19 @@ export async function updateBusinessStatus(agentId, propertyId, businessStatus) 
     );
   }
 
-  await db.property.update({ where: { id: propertyId }, data: { businessStatus } });
+  // Update bersyarat mencegah dua request bersamaan memakai status lama.
+  const changed = await db.property.updateMany({
+    where: {
+      id: propertyId,
+      ownerId: agentId,
+      verificationStatus: "approved",
+      businessStatus: current.businessStatus,
+    },
+    data: { businessStatus },
+  });
+  if (changed.count !== 1) {
+    throw new AppError(ERROR_CODES.CONFLICT, "Status properti sudah berubah. Muat ulang halaman.", { status: 409 });
+  }
   return getAgentProperty(agentId, propertyId);
 }
 
@@ -460,10 +537,10 @@ export async function deleteProperty(agentId, propertyId) {
   if (!current) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
   }
-  if (!["pending", "rejected"].includes(current.verificationStatus)) {
+  if (!["draft", "pending", "rejected"].includes(current.verificationStatus)) {
     throw new AppError(
       ERROR_CODES.CONFLICT,
-      "Hanya listing berstatus pending atau rejected yang bisa dihapus.",
+      "Hanya listing draft, pending, atau rejected yang bisa dihapus.",
       { status: 409 },
     );
   }
@@ -484,6 +561,51 @@ export async function deleteProperty(agentId, propertyId) {
 }
 
 // --- Admin --------------------------------------------------------------
+
+/** Detail listing untuk pemeriksaan admin, termasuk foto, koordinat, pemilik, dan riwayat keputusan. */
+export async function getAdminPropertyDetail(propertyId) {
+  const db = getDb();
+  const property = await db.property.findUnique({
+    where: { id: propertyId },
+    include: {
+      project: true,
+      category: true,
+      owner: { select: { id: true, fullName: true, phone: true } },
+      verifier: { select: { id: true, fullName: true } },
+      images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
+      verificationLogs: {
+        orderBy: { createdAt: "desc" },
+        include: { admin: { select: { fullName: true } } },
+      },
+      _count: { select: { inquiries: true, favorites: true } },
+    },
+  });
+  if (!property) return null;
+  return {
+    ...legacyProperty(property),
+    project: property.project,
+    category: property.category?.name ?? "—",
+    categoryInfo: property.category,
+    owner: property.owner,
+    verifier: property.verifier,
+    images: property.images.map((image) => ({
+      id: image.id,
+      url: publicImageUrl(image.storagePath),
+      altText: image.altText,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
+    })),
+    verificationLogs: property.verificationLogs.map((log) => ({
+      id: log.id,
+      decision: log.decision,
+      note: log.note,
+      adminName: log.admin.fullName,
+      createdAt: log.createdAt.toISOString(),
+    })),
+    inquiryCount: property._count.inquiries,
+    favoriteCount: property._count.favorites,
+  };
+}
 
 export async function listAdminProperties({
   page = 1,
@@ -572,6 +694,14 @@ export async function verifyProperty(adminId, propertyId, { decision, note }) {
         verifiedAt: new Date(),
       },
     });
+    await tx.verificationLog.create({
+      data: {
+        propertyId,
+        adminId,
+        decision,
+        note: decision === "rejected" ? note.trim() : null,
+      },
+    });
 
     const notification = await tx.notification.create({
       data: {
@@ -611,6 +741,52 @@ export async function verifyProperty(adminId, propertyId, { decision, note }) {
     "Verifikasi listing"
   );
 
+}
+
+/** Sembunyikan listing terverifikasi yang melanggar; alasan dan notifikasi tercatat. */
+export async function moderateProperty(adminId, propertyId, note) {
+  const db = getDb();
+  const property = await db.property.findUnique({
+    where: { id: propertyId },
+    select: { id: true, title: true, ownerId: true, verificationStatus: true },
+  });
+  if (!property) throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
+  if (property.verificationStatus !== "approved") {
+    throw new AppError(ERROR_CODES.CONFLICT, "Hanya listing terverifikasi yang dapat dimoderasi.", { status: 409 });
+  }
+
+  const notificationId = await db.$transaction(async (tx) => {
+    const changed = await tx.property.updateMany({
+      where: { id: propertyId, verificationStatus: "approved" },
+      data: {
+        verificationStatus: "hidden",
+        verificationNote: note.trim(),
+        verifiedById: adminId,
+        verifiedAt: new Date(),
+      },
+    });
+    if (changed.count !== 1) {
+      throw new AppError(ERROR_CODES.CONFLICT, "Status listing berubah. Muat ulang halaman.", { status: 409 });
+    }
+    await tx.verificationLog.create({
+      data: { propertyId, adminId, decision: "hidden", note: note.trim() },
+    });
+    const notification = await tx.notification.create({
+      data: {
+        userId: property.ownerId,
+        type: NOTIFICATION_TYPES.PROPERTY_REJECTED,
+        title: "Listing disembunyikan oleh admin",
+        body: `${property.title} disembunyikan: ${note.trim()}`,
+        url: `/dashboard/penjual/properti`,
+        dedupeKey: `property:${propertyId}:hidden:${Date.now()}`,
+      },
+      select: { id: true },
+    });
+    return notification.id;
+  });
+  await enqueueAll([notificationId]);
+  logger.info({ event: "property.hidden", propertyId, adminId }, "Listing dimoderasi");
+  return { propertyId, verificationStatus: "hidden" };
 }
 
 /** Rekap admin dari database, bukan angka hard-coded (FR-42, FR-43). */
@@ -671,7 +847,7 @@ export async function getAdminRecap() {
 // --- Rekap Properti (halaman admin) -------------------------------------
 
 const EMPTY_STATUS_COUNT = { tersedia: 0, dipesan: 0, terjual: 0 };
-const EMPTY_VERIFICATION_COUNT = { pending: 0, approved: 0, rejected: 0 };
+const EMPTY_VERIFICATION_COUNT = { draft: 0, pending: 0, approved: 0, rejected: 0, hidden: 0 };
 
 /**
  * Semua angka halaman Rekap Properti dalam satu query.
@@ -757,7 +933,7 @@ export async function getPropertyRecap({
         SELECT c.id, c.name FROM property_categories c ORDER BY c.name
       ) t) AS categories,
       (SELECT coalesce(json_agg(row_to_json(t)), '[]'::json) FROM (
-        SELECT pr.id, pr.full_name FROM profiles pr WHERE pr.role = 'agent' ORDER BY pr.full_name
+        SELECT pr.id, pr.full_name FROM profiles pr WHERE pr.role = 'seller' ORDER BY pr.full_name
       ) t) AS agents
   `;
 
@@ -878,7 +1054,7 @@ export async function getEmailsByIds(ids) {
 
 // --- Adapter untuk UI dashboard lama (frontend SRS menyusul) ------------
 
-const LEGACY_LISTING = { pending: "PENDING", approved: "VERIFIED", rejected: "REJECTED" };
+const LEGACY_LISTING = { draft: "DRAFT", pending: "PENDING", approved: "VERIFIED", rejected: "REJECTED", hidden: "HIDDEN" };
 const LEGACY_SALE = { tersedia: "AVAILABLE", dipesan: "BOOKED", terjual: "SOLD" };
 
 function legacyProperty(property) {
@@ -902,8 +1078,8 @@ function legacyProperty(property) {
     buildingArea: property.buildingArea,
     bedrooms: property.bedrooms,
     bathrooms: property.bathrooms,
-    latitude: property.latitude === null ? 0 : Number(property.latitude),
-    longitude: property.longitude === null ? 0 : Number(property.longitude),
+    latitude: property.latitude == null ? null : Number(property.latitude),
+    longitude: property.longitude == null ? null : Number(property.longitude),
     description: property.description,
     listingStatus: LEGACY_LISTING[property.verificationStatus] ?? "PENDING",
     saleStatus: LEGACY_SALE[property.businessStatus] ?? "AVAILABLE",
@@ -966,6 +1142,11 @@ export async function getAgentDashboard(agentId) {
       take: 60,
       include: {
         buyer: { select: { id: true, fullName: true, phone: true } },
+        updates: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { note: true, createdAt: true },
+        },
         property: {
           select: {
             id: true,
@@ -1030,10 +1211,10 @@ export async function getAgentDashboard(agentId) {
           ditolak: "REJECTED",
         }[inquiry.status] ?? "PENDING",
       createdAt: inquiry.createdAt.toISOString(),
-      scheduledAt: null,
+      scheduledAt: inquiry.scheduledAt?.toISOString() ?? inquiry.proposedVisitAt?.toISOString() ?? null,
       message: inquiry.message,
-      offerPrice: null,
-      sellerNote: null,
+      offerPrice: inquiry.offerPrice == null ? null : Number(inquiry.offerPrice),
+      sellerNote: inquiry.updates[0]?.note ?? null,
       buyer: {
         id: inquiry.buyer.id,
         name: inquiry.buyer.fullName,

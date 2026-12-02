@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 
-import { consume, reset, RATE_LIMITS } from "@/lib/auth/rate-limit";
+import { consumeShared, resetShared, RATE_LIMITS } from "@/lib/auth/rate-limit";
 import { upsertBuyerProfile } from "@/lib/auth/profile";
 import { createSessionForProfile } from "@/lib/auth/session";
 import { signUpAccount } from "@/lib/auth/supabase-server";
@@ -41,7 +41,7 @@ export async function registerAction(_prevState, formData) {
 
   const { fullName, email, phone, password } = parsed.data;
   const rateKey = `register:${email}`;
-  const limit = consume(rateKey, RATE_LIMITS.register);
+  const limit = await consumeShared(rateKey, RATE_LIMITS.register);
   if (!limit.ok) {
     return {
       ok: false,
@@ -98,7 +98,7 @@ export async function registerAction(_prevState, formData) {
     };
   }
 
-  reset(rateKey);
+  await resetShared(rateKey);
   logAuth("register_success", {
     userId: profileResult.profile.id,
     role: profileResult.profile.role,

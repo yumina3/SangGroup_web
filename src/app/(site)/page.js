@@ -1,10 +1,7 @@
 import HeroSite from "@/components/site/HeroSite";
 import { ExploreBand, NatureSection } from "@/components/site/HomeSections";
 import GisSection from "@/components/site/GisSection";
-import NewsSection from "@/components/site/NewsSection";
 import PortfolioSection from "@/components/site/PortfolioSection";
-import TourSection from "@/components/site/TourSection";
-import VisitSection from "@/components/site/VisitSection";
 import { getSessionProfile } from "@/lib/auth/session";
 import {
   listFavoriteIds,
@@ -24,13 +21,8 @@ export const instant = false;
 /**
  * Beranda situs publik.
  *
- * Section disusun bertahap mengikuti docs/site/
- * beranda_sang_group_persis_gambar_referensi/code.html:
- * Hero → Explore → Nature/Facilities → Tour 360° → Portfolio → GIS → News →
- * VIP Contact. Navbar & footer datang dari layout (site).
- *
- * Kartu portofolio memakai listing dari database supaya tombol favorit punya
- * id properti yang sah; tampilan kartunya tidak berubah.
+ * Kartu portofolio dan marker GIS menggunakan listing terverifikasi dari
+ * database agar katalog dan peta tidak memakai koordinat statis.
  */
 export default async function BerandaPage() {
   const [propertiesResult, profile] = await Promise.all([
@@ -49,15 +41,12 @@ export default async function BerandaPage() {
       <HeroSite />
       <ExploreBand />
       <NatureSection />
-      <TourSection />
       <PortfolioSection
         properties={propertiesResult.ok ? propertiesResult.properties : []}
         viewer={viewer}
         favoriteIds={[...favoriteIds]}
       />
-      <GisSection />
-      <NewsSection />
-      <VisitSection />
+      <GisSection properties={propertiesResult.ok ? propertiesResult.properties : []} />
     </>
   );
 }

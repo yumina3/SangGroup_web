@@ -32,7 +32,7 @@ export { MESSAGE_QUICK_REPLIES } from "./ui-constants";
  * @property {string} preview
  * @property {string} note
  * @property {"available"|"gold"|"danger"|"default"} noteTone
- * @property {Array<{ id: string, from: "buyer"|"agent", body: string, timeLabel: string, status?: "sent"|"read" }>} messages
+ * @property {Array<{ id: string, from: "buyer"|"seller", body: string, timeLabel: string, status?: "sent"|"read" }>} messages
  */
 
 const CONVERSATION_SPECS = [
@@ -54,7 +54,7 @@ const CONVERSATION_SPECS = [
       },
       {
         id: "msg-21-2",
-        from: "agent",
+        from: "seller",
         body: "Selamat pagi Ibu Rani, terima kasih telah menghubungi SANG Group. Unit A-04 di Candisari Heights masih tersedia dan siap disurvei. Apakah Ibu berkenan menjadwalkan kunjungan ke marketing gallery?",
         timeLabel: "09:45 WIB",
         status: "sent",
@@ -67,7 +67,7 @@ const CONVERSATION_SPECS = [
       },
       {
         id: "msg-21-4",
-        from: "agent",
+        from: "seller",
         body: "Tentu Ibu Rani, slot Sabtu pagi pukul 10.00–12.00 WIB tersedia. Tim konsultan kami akan menyiapkan denah dan simulasi KPR bank partner.",
         timeLabel: "10:30 WIB",
         status: "read",
@@ -98,7 +98,7 @@ const CONVERSATION_SPECS = [
       },
       {
         id: "msg-22-2",
-        from: "agent",
+        from: "seller",
         body: "Ada Pak Arif. Kami siapkan simulasi DP 20% dan tenor 15 tahun, sekaligus ketersediaan unit B-07.",
         timeLabel: "09:05 WIB",
         status: "read",
@@ -129,7 +129,7 @@ const CONVERSATION_SPECS = [
       },
       {
         id: "msg-23-2",
-        from: "agent",
+        from: "seller",
         body: "Senang mendengarnya, Bu Dian. Jadwal survei Jumat pukul 09.00 WIB sudah kami catat.",
         timeLabel: "16:05 WIB",
         status: "read",
@@ -160,7 +160,7 @@ const CONVERSATION_SPECS = [
       },
       {
         id: "msg-24-2",
-        from: "agent",
+        from: "seller",
         body: "Sudah, Pak Bagas. SHM pecah per unit dan dokumen PBG tersedia di kantor pemasaran.",
         timeLabel: "10:20 WIB",
         status: "read",
@@ -191,7 +191,7 @@ const CONVERSATION_SPECS = [
       },
       {
         id: "msg-27-2",
-        from: "agent",
+        from: "seller",
         body: "Tentu, Bu Dewi. Kami lampirkan masterplan cluster dan denah tipe 60 via email.",
         timeLabel: "14:00 WIB",
         status: "read",
@@ -222,7 +222,7 @@ const CONVERSATION_SPECS = [
       },
       {
         id: "msg-28-2",
-        from: "agent",
+        from: "seller",
         body: "Terima kasih, Pak Bagas. Pembayaran sudah kami terima dan unit B-07 kami tandai dipesan.",
         timeLabel: "10:00 WIB",
         status: "read",
@@ -253,7 +253,7 @@ const CONVERSATION_SPECS = [
       },
       {
         id: "msg-29-2",
-        from: "agent",
+        from: "seller",
         body: "Terima kasih, Bu Sinta. Unit D-09 resmi tercatat terjual. Kami bantu proses serah terima.",
         timeLabel: "15:35 WIB",
         status: "read",
@@ -278,7 +278,7 @@ const CONVERSATION_SPECS = [
       },
       {
         id: "msg-26-2",
-        from: "agent",
+        from: "seller",
         body: "Mohon maaf, skema KPR tanpa DP belum tersedia. Kami bisa bantu simulasi DP 10% bila berkenan.",
         timeLabel: "10:00 WIB",
         status: "read",
@@ -344,7 +344,7 @@ function messagesForContact(contact) {
     if (activity.status === "BARU" || activity.status === "DIJADWALKAN") {
       messages.push({
         id: `msg-${activity.id}-reply`,
-        from: "agent",
+        from: "seller",
         body:
           activity.status === "DIJADWALKAN"
             ? "Jadwal kunjungan sudah kami catat. Tim marketing gallery akan menyiapkan denah dan simulasi KPR."
