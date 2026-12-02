@@ -1,18 +1,18 @@
 export const DASHBOARD_BY_ROLE = {
   buyer: "/dashboard/pembeli",
-  seller: "/dashboard/penjual",
+  agent: "/dashboard/penjual",
   admin: "/dashboard/admin",
 };
 
 export const LOGIN_BY_ROLE = {
   buyer: "/login",
-  seller: "/login-agen",
+  agent: "/login-agen",
   admin: "/login-admin",
 };
 
 export const ROLE_LABEL = {
   buyer: "pembeli",
-  seller: "penjual/agen",
+  agent: "penjual/agen",
   admin: "admin",
 };
 

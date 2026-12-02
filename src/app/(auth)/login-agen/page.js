@@ -46,10 +46,10 @@ export default async function AgentLoginPage({ searchParams }) {
     redirect("/akun/nonaktif?reason=inactive");
   }
 
-  if (profile?.role === "seller") {
+  if (profile?.role === "agent") {
     redirect(
       resolvePostLoginPath({
-        role: "seller",
+        role: "agent",
         status: profile.status,
         nextPath: next,
       }),

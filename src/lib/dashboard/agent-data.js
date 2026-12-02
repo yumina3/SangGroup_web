@@ -54,7 +54,7 @@ const EMPTY_DASHBOARD = {
 async function currentAgent() {
   if (!isDatabaseConfigured()) return null;
   const user = await getCurrentUser();
-  if (!user || user.role !== "seller") return null;
+  if (!user || user.role !== "agent") return null;
   return user;
 }
 
