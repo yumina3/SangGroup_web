@@ -1,12 +1,11 @@
 import {
+  IconBadge,
   IconBuilding,
   IconChart,
-  IconCheckSquare,
   IconHelp,
   IconHome,
   IconInbox,
   IconMap,
-  IconMessage,
   IconSettings,
   IconSliders,
 } from "@/components/dashboard/icons";
