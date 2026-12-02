@@ -18,9 +18,21 @@ function BrandHeader() {
     >
       <span
         aria-hidden="true"
-        className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#0d3b2e] text-[20px] font-semibold italic text-[#c5a869]"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0d3b2e]"
       >
-        S
+        {/*
+          Logo resmi SANG Group (public/logo_sang.png), sama dengan navbar situs
+          dan dashboard. Latar hijau tua membuat emas logo tetap kontras; rasio
+          asli 359x412 (vertikal) dijaga dengan `w-auto`.
+        */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/logo_sang.png"
+          alt=""
+          width={22}
+          height={25}
+          className="h-[25px] w-auto object-contain"
+        />
       </span>
       <span className="flex flex-col leading-none">
         <span className="text-[13px] font-bold tracking-[0.16em] text-[#0d3b2e]">
