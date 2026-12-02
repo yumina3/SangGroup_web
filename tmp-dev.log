@@ -1,0 +1,209 @@
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.56.1:3000
+- Environments: .env.local, .env
+✓ Ready in 547ms
+✓ Running next.config.mjs took 18ms
+- Cache Components enabled
+- Partial Prefetching enabled
+- Experiments (use with caution):
+  ✓ agentFeedback
+
+ GET /api/health 200 in 1429ms (next.js: 529ms, proxy.ts: 129ms, application-code: 770ms)
+ GET /api/health 200 in 333ms (next.js: 55ms, proxy.ts: 28ms, application-code: 249ms)
+ POST /api/auth/login 200 in 1086ms (next.js: 232ms, proxy.ts: 25ms, application-code: 829ms)
+ GET /api/auth/session 200 in 553ms (next.js: 129ms, proxy.ts: 125ms, application-code: 299ms)
+(node:31132) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ GET /api/properties 200 in 543ms (next.js: 173ms, proxy.ts: 29ms, application-code: 341ms)
+ GET /api/projects 200 in 231ms (next.js: 161ms, proxy.ts: 11ms, application-code: 58ms)
+ GET /api/categories 200 in 170ms (next.js: 91ms, proxy.ts: 15ms, application-code: 65ms)
+{"level":30,"time":"2026-11-28T12:25:25.670Z","service":"sang-group","event":"property.created","propertyId":"0456e1dd-f25d-46a8-b2f8-e49700e34e36","ownerId":"16ff0ee7-6a61-4da7-9117-9dee3ecc437a","msg":"Listing dibuat"}
+ POST /api/agent/properties 201 in 1184ms (next.js: 204ms, proxy.ts: 114ms, application-code: 866ms)
+ POST /api/agent/properties/0456e1dd-f25d-46a8-b2f8-e49700e34e36/images 201 in 1841ms (next.js: 1270ms, proxy.ts: 130ms, application-code: 441ms)
+ PATCH /api/agent/properties/0456e1dd-f25d-46a8-b2f8-e49700e34e36 200 in 1886ms (next.js: 1307ms, proxy.ts: 138ms, application-code: 440ms)
+ PATCH /api/agent/properties/0456e1dd-f25d-46a8-b2f8-e49700e34e36/business-status 200 in 2.1s (next.js: 1265ms, proxy.ts: 98ms, application-code: 729ms)
+{"level":30,"time":"2026-11-28T12:25:32.291Z","service":"sang-group","event":"property.deleted","propertyId":"0456e1dd-f25d-46a8-b2f8-e49700e34e36","agentId":"16ff0ee7-6a61-4da7-9117-9dee3ecc437a","msg":"Listing dihapus"}
+ DELETE /api/agent/properties/0456e1dd-f25d-46a8-b2f8-e49700e34e36 200 in 460ms (next.js: 61ms, proxy.ts: 98ms, application-code: 301ms)
+ GET / 200 in 1165ms (next.js: 406ms, proxy.ts: 11ms, application-code: 748ms)
+ GET /about 200 in 751ms (next.js: 642ms, proxy.ts: 5ms, application-code: 104ms)
+ GET /fasilitas 200 in 334ms (next.js: 220ms, proxy.ts: 5ms, application-code: 109ms)
+ GET /lokasi 200 in 512ms (next.js: 390ms, proxy.ts: 4ms, application-code: 119ms)
+ GET /berita 200 in 455ms (next.js: 356ms, proxy.ts: 5ms, application-code: 94ms)
+ GET /kontak 200 in 370ms (next.js: 277ms, proxy.ts: 6ms, application-code: 87ms)
+ GET /sang-dipa 200 in 689ms (next.js: 403ms, proxy.ts: 4ms, application-code: 282ms)
+ POST /api/auth/login 200 in 363ms (next.js: 17ms, proxy.ts: 6ms, application-code: 341ms)
+ GET /dashboard/penjual 200 in 2.4s (next.js: 967ms, proxy.ts: 81ms, application-code: 1332ms)
+ GET /dashboard/penjual/properti 200 in 1702ms (next.js: 623ms, proxy.ts: 120ms, application-code: 959ms)
+ GET /dashboard/penjual/properti/baru 200 in 2.4s (next.js: 1444ms, proxy.ts: 93ms, application-code: 841ms)
+ GET /dashboard/penjual/pengajuan 200 in 1398ms (next.js: 643ms, proxy.ts: 116ms, application-code: 638ms)
+ GET /dashboard/penjual/deals 200 in 1882ms (next.js: 1186ms, proxy.ts: 88ms, application-code: 607ms)
+Error: Route "/dashboard/penjual/deals": Next.js encountered uncached data during prerendering or a navigation.
+
+`fetch(...)` or `connection()` accessed outside of `<Suspense>` prevents the route from being prerendered or the navigation from being instant, leading to a slower user experience.
+
+Ways to fix this:
+  - [stream] Provide a placeholder with `<Suspense fallback={...}>` around the data access
+  - [cache] Cache the data access with `"use cache"` (does not apply to `connection()`)
+  - [block] Set `export const instant = false` to allow a blocking route
+
+Learn more: https://nextjs.org/docs/messages/blocking-prerender-dynamic
+    at getEmailsByIds (src\lib\services\properties.js:869:32)
+    at getAgentDashboard (src\lib\services\properties.js:986:24)
+    at getAgentDashboard (src\lib\dashboard\agent-data.js:78:18)
+    at DealsPipelinePage (src\app\dashboard\penjual\deals\page.js:14:37)
+  867 |   if (unique.length === 0) return new Map();
+  868 |   try {
+> 869 |     const rows = await getDb().$queryRawUnsafe(
+      |                                ^
+  870 |       "select id, email from auth.users where id = any($1::uuid[])",
+  871 |       unique,
+  872 |     );
+ GET /dashboard/penjual/tugas 200 in 1472ms (next.js: 557ms, proxy.ts: 67ms, application-code: 848ms)
+ GET /dashboard/penjual/kontak 200 in 1402ms (next.js: 578ms, proxy.ts: 126ms, application-code: 697ms)
+Error: Route "/dashboard/penjual/kontak": Next.js encountered uncached data during prerendering or a navigation.
+
+`fetch(...)` or `connection()` accessed outside of `<Suspense>` prevents the route from being prerendered or the navigation from being instant, leading to a slower user experience.
+
+Ways to fix this:
+  - [stream] Provide a placeholder with `<Suspense fallback={...}>` around the data access
+  - [cache] Cache the data access with `"use cache"` (does not apply to `connection()`)
+  - [block] Set `export const instant = false` to allow a blocking route
+
+Learn more: https://nextjs.org/docs/messages/blocking-prerender-dynamic
+    at ContactsPage (src\app\dashboard\penjual\kontak\page.js:18:18)
+  16 |  */
+  17 | export default async function ContactsPage({ searchParams }) {
+> 18 |   const params = (await searchParams) ?? {};
+     |                  ^
+  19 |   const initialContactId = typeof params.contact === "string" ? params.contact : null;
+  20 |   const contacts = await getAgentContacts();
+  21 |
+ GET /dashboard/penjual/pesan 200 in 1387ms (next.js: 688ms, proxy.ts: 55ms, application-code: 644ms)
+Error: Route "/dashboard/penjual/pesan": Next.js encountered uncached data during prerendering or a navigation.
+
+`fetch(...)` or `connection()` accessed outside of `<Suspense>` prevents the route from being prerendered or the navigation from being instant, leading to a slower user experience.
+
+Ways to fix this:
+  - [stream] Provide a placeholder with `<Suspense fallback={...}>` around the data access
+  - [cache] Cache the data access with `"use cache"` (does not apply to `connection()`)
+  - [block] Set `export const instant = false` to allow a blocking route
+
+Learn more: https://nextjs.org/docs/messages/blocking-prerender-dynamic
+    at MessagesPage (src\app\dashboard\penjual\pesan\page.js:15:18)
+  13 |  */
+  14 | export default async function MessagesPage({ searchParams }) {
+> 15 |   const params = (await searchParams) ?? {};
+     |                  ^
+  16 |   const initialContactId = typeof params.contact === "string" ? params.contact : null;
+  17 |   const conversations = await getAgentConversations();
+  18 |
+A props object containing a "key" prop is being spread into JSX:
+  let props = {key: someKey, label: ..., value: ..., unit: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ...};
+  <AnalyticsKpiCard {...props} />
+React keys must be passed directly to JSX without using spread:
+  let props = {label: ..., value: ..., unit: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ...};
+  <AnalyticsKpiCard key={someKey} {...props} />
+A props object containing a "key" prop is being spread into JSX:
+  let props = {key: someKey, label: ..., value: ..., caption: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ...};
+  <AnalyticsKpiCard {...props} />
+React keys must be passed directly to JSX without using spread:
+  let props = {label: ..., value: ..., caption: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ...};
+  <AnalyticsKpiCard key={someKey} {...props} />
+ GET /dashboard/penjual/analitik 200 in 2.2s (next.js: 940ms, proxy.ts: 96ms, application-code: 1145ms)
+A props object containing a "key" prop is being spread into JSX:
+  let props = {key: someKey, label: ..., value: ..., unit: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ...};
+  <AnalyticsKpiCard {...props} />
+React keys must be passed directly to JSX without using spread:
+  let props = {label: ..., value: ..., unit: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ...};
+  <AnalyticsKpiCard key={someKey} {...props} />
+A props object containing a "key" prop is being spread into JSX:
+  let props = {key: someKey, label: ..., value: ..., caption: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ...};
+  <AnalyticsKpiCard {...props} />
+React keys must be passed directly to JSX without using spread:
+  let props = {label: ..., value: ..., caption: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ...};
+  <AnalyticsKpiCard key={someKey} {...props} />
+Error: Route "/dashboard/penjual/analitik": Next.js encountered uncached data during prerendering or a navigation.
+
+`fetch(...)` or `connection()` accessed outside of `<Suspense>` prevents the route from being prerendered or the navigation from being instant, leading to a slower user experience.
+
+Ways to fix this:
+  - [stream] Provide a placeholder with `<Suspense fallback={...}>` around the data access
+  - [cache] Cache the data access with `"use cache"` (does not apply to `connection()`)
+  - [block] Set `export const instant = false` to allow a blocking route
+
+Learn more: https://nextjs.org/docs/messages/blocking-prerender-dynamic
+    at getEmailsByIds (src\lib\services\properties.js:869:32)
+    at getAgentDashboard (src\lib\services\properties.js:986:24)
+    at getAgentDashboard (src\lib\dashboard\agent-data.js:78:18)
+    at getSalesAnalyticsDatasets (src\lib\dashboard\analytics-data.js:852:21)
+    at SalesAnalyticsPage (src\app\dashboard\penjual\analitik\page.js:13:20)
+  867 |   if (unique.length === 0) return new Map();
+  868 |   try {
+> 869 |     const rows = await getDb().$queryRawUnsafe(
+      |                                ^
+  870 |       "select id, email from auth.users where id = any($1::uuid[])",
+  871 |       unique,
+  872 |     );
+A props object containing a "key" prop is being spread into JSX:
+  let props = {key: someKey, label: ..., value: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ..., uppercaseLabel: ...};
+  <AnalyticsKpiCard {...props} />
+React keys must be passed directly to JSX without using spread:
+  let props = {label: ..., value: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ..., uppercaseLabel: ...};
+  <AnalyticsKpiCard key={someKey} {...props} />
+A props object containing a "key" prop is being spread into JSX:
+  let props = {key: someKey, label: ..., value: ..., note: ..., noteTone: ..., icon: ..., uppercaseLabel: ...};
+  <AnalyticsKpiCard {...props} />
+React keys must be passed directly to JSX without using spread:
+  let props = {label: ..., value: ..., note: ..., noteTone: ..., icon: ..., uppercaseLabel: ...};
+  <AnalyticsKpiCard key={someKey} {...props} />
+ GET /dashboard/penjual/kinerja 200 in 1333ms (next.js: 554ms, proxy.ts: 88ms, application-code: 691ms)
+A props object containing a "key" prop is being spread into JSX:
+  let props = {key: someKey, label: ..., value: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ..., uppercaseLabel: ...};
+  <AnalyticsKpiCard {...props} />
+React keys must be passed directly to JSX without using spread:
+  let props = {label: ..., value: ..., note: ..., noteTone: ..., noteIcon: ..., icon: ..., uppercaseLabel: ...};
+  <AnalyticsKpiCard key={someKey} {...props} />
+A props object containing a "key" prop is being spread into JSX:
+  let props = {key: someKey, label: ..., value: ..., note: ..., noteTone: ..., icon: ..., uppercaseLabel: ...};
+  <AnalyticsKpiCard {...props} />
+React keys must be passed directly to JSX without using spread:
+  let props = {label: ..., value: ..., note: ..., noteTone: ..., icon: ..., uppercaseLabel: ...};
+  <AnalyticsKpiCard key={someKey} {...props} />
+Error: Route "/dashboard/penjual/kinerja": Next.js encountered uncached data during prerendering or a navigation.
+
+`fetch(...)` or `connection()` accessed outside of `<Suspense>` prevents the route from being prerendered or the navigation from being instant, leading to a slower user experience.
+
+Ways to fix this:
+  - [stream] Provide a placeholder with `<Suspense fallback={...}>` around the data access
+  - [cache] Cache the data access with `"use cache"` (does not apply to `connection()`)
+  - [block] Set `export const instant = false` to allow a blocking route
+
+Learn more: https://nextjs.org/docs/messages/blocking-prerender-dynamic
+    at getEmailsByIds (src\lib\services\properties.js:869:32)
+    at getAgentDashboard (src\lib\services\properties.js:986:24)
+    at getAgentDashboard (src\lib\dashboard\agent-data.js:78:18)
+    at getAgentPerformanceDatasets (src\lib\dashboard\analytics-data.js:910:21)
+    at Promise.all (<anonymous>:1:20)
+    at AgentPerformancePage (src\app\dashboard\penjual\kinerja\page.js:14:29)
+  867 |   if (unique.length === 0) return new Map();
+  868 |   try {
+> 869 |     const rows = await getDb().$queryRawUnsafe(
+      |                                ^
+  870 |       "select id, email from auth.users where id = any($1::uuid[])",
+  871 |       unique,
+  872 |     );
+ GET /dashboard/penjual/pengaturan 200 in 1411ms (next.js: 697ms, proxy.ts: 70ms, application-code: 643ms)
+ GET /dashboard/penjual/bantuan 200 in 1223ms (next.js: 504ms, proxy.ts: 111ms, application-code: 607ms)
+ POST /api/auth/login 200 in 253ms (next.js: 17ms, proxy.ts: 17ms, application-code: 219ms)
+ GET /dashboard/admin 200 in 1400ms (next.js: 233ms, proxy.ts: 85ms, application-code: 1082ms)
+ GET /dashboard/admin/pengguna 200 in 723ms (next.js: 104ms, proxy.ts: 87ms, application-code: 532ms)
+ GET /dashboard/admin/kategori 200 in 511ms (next.js: 91ms, proxy.ts: 78ms, application-code: 342ms)
+ GET /dashboard/admin/rekap 200 in 597ms (next.js: 99ms, proxy.ts: 72ms, application-code: 426ms)
+ POST /api/auth/login 200 in 242ms (next.js: 22ms, proxy.ts: 6ms, application-code: 214ms)
+ GET /dashboard/pembeli 200 in 1151ms (next.js: 558ms, proxy.ts: 67ms, application-code: 526ms)
+ GET /dashboard/pembeli/favorit 200 in 1012ms (next.js: 420ms, proxy.ts: 109ms, application-code: 484ms)
+ GET /dashboard/pembeli/jadwal 200 in 1023ms (next.js: 364ms, proxy.ts: 79ms, application-code: 581ms)
+ GET /dashboard/pembeli/pesan 200 in 1042ms (next.js: 506ms, proxy.ts: 60ms, application-code: 475ms)
+ GET /dashboard/pembeli/status 200 in 1196ms (next.js: 625ms, proxy.ts: 106ms, application-code: 464ms)
+ GET /akun 200 in 1724ms (next.js: 946ms, proxy.ts: 82ms, application-code: 696ms)
