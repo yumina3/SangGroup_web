@@ -285,7 +285,7 @@ worker.on("error", (error) => {
 
 /**
  * Sapu notifikasi PENDING yang belum masuk antrean (mis. Redis sempat mati)
- * dan bersihkan sesi kedaluwarsa.
+ * Sesi dikelola oleh Supabase Auth; worker tidak menghapus sesi aplikasi.
  */
 async function sweep() {
   const threshold = new Date(Date.now() - 60_000);
@@ -308,15 +308,10 @@ async function sweep() {
     );
   }
 
-  const cleaned = await prisma.session.deleteMany({
-    where: { expiresAt: { lt: new Date() } },
-  });
-
   logger.info(
     {
       event: "worker.sweep",
       requeued: pending.length,
-      expiredSessionsDeleted: cleaned.count,
     },
     "Sweep selesai",
   );

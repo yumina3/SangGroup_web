@@ -85,6 +85,7 @@ async function InquiriesContent({ searchParams }) {
         }
       />
 
+
       <div className="flex flex-col gap-3 border-b border-ag-line sm:flex-row sm:items-end sm:justify-between">
         <nav aria-label="Filter pengajuan" className="-mb-px flex gap-5 overflow-x-auto">
           {TABS.map((tab) => {

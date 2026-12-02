@@ -44,27 +44,37 @@ test("koordinat di luar rentang ditolak", () => {
   assert.equal(propertyCreateSchema.safeParse({ ...baseProperty, longitude: 181 }).success, false);
 });
 
-test("harga negatif dan luas nol ditolak", () => {
+test("harga nol/negatif dan luas nol ditolak", () => {
   assert.equal(propertyCreateSchema.safeParse({ ...baseProperty, price: -1 }).success, false);
+  assert.equal(propertyCreateSchema.safeParse({ ...baseProperty, price: 0 }).success, false);
   assert.equal(propertyCreateSchema.safeParse({ ...baseProperty, landArea: 0 }).success, false);
 });
 
-test("pengajuan hanya kunjungan atau minat_beli", () => {
-  assert.equal(
-    inquiryCreateSchema.safeParse({
-      propertyId: "11111111-1111-4111-8111-111111111111",
-      inquiryType: "kunjungan",
-      preferredAt: "2026-12-10T09:00:00+07:00",
-    }).success,
-    true,
-  );
-  assert.equal(
-    inquiryCreateSchema.safeParse({
-      propertyId: "11111111-1111-4111-8111-111111111111",
-      inquiryType: "chat",
-    }).success,
-    false,
-  );
+test("pengajuan kunjungan wajib memiliki jadwal masa depan", () => {
+  const base = {
+    propertyId: "11111111-1111-4111-8111-111111111111",
+    inquiryType: "kunjungan",
+  };
+  assert.equal(inquiryCreateSchema.safeParse(base).success, false);
+  assert.equal(inquiryCreateSchema.safeParse({ ...base, proposedVisitAt: new Date(Date.now() + 86_400_000).toISOString() }).success, true);
+  assert.equal(inquiryCreateSchema.safeParse({ ...base, proposedVisitAt: new Date(Date.now() - 86_400_000).toISOString() }).success, false);
+});
+
+test("pengajuan minat beli menerima tawaran harga opsional yang positif", () => {
+  const base = {
+    propertyId: "11111111-1111-4111-8111-111111111111",
+    inquiryType: "minat_beli",
+  };
+  assert.equal(inquiryCreateSchema.safeParse(base).success, true);
+  assert.equal(inquiryCreateSchema.safeParse({ ...base, offerPrice: 0 }).success, false);
+  assert.equal(inquiryCreateSchema.safeParse({ ...base, offerPrice: 500_000_000 }).success, true);
+});
+
+test("jenis pengajuan tidak dikenal ditolak", () => {
+  assert.equal(inquiryCreateSchema.safeParse({
+    propertyId: "11111111-1111-4111-8111-111111111111",
+    inquiryType: "chat",
+  }).success, false);
 });
 
 test("pengajuan kunjungan wajib membawa jadwal usulan", () => {
@@ -88,9 +98,11 @@ test("pengajuan kunjungan wajib membawa jadwal usulan", () => {
 });
 
 test("status tindak lanjut hanya nilai yang diizinkan", () => {
-  assert.equal(inquiryStatusSchema.safeParse({ status: "dihubungi" }).success, true);
-  assert.equal(inquiryStatusSchema.safeParse({ status: "menunggu" }).success, false);
-  assert.equal(inquiryStatusSchema.safeParse({ status: "dibatalkan" }).success, false);
+  assert.equal(inquiryStatusSchema.safeParse({ status: "dihubungi", note: "Pembeli sudah dihubungi agen." }).success, true);
+  assert.equal(inquiryStatusSchema.safeParse({ status: "dihubungi", note: "no" }).success, false);
+  assert.equal(inquiryStatusSchema.safeParse({ status: "menunggu", note: "Catatan valid." }).success, false);
+  assert.equal(inquiryStatusSchema.safeParse({ status: "kunjungan_dijadwalkan", note: "Jadwal dikonfirmasi agen." }).success, false);
+  assert.equal(inquiryStatusSchema.safeParse({ status: "kunjungan_dijadwalkan", note: "Jadwal dikonfirmasi agen.", scheduledAt: new Date(Date.now() + 86_400_000).toISOString() }).success, true);
 });
 
 test("penolakan verifikasi wajib alasan", () => {

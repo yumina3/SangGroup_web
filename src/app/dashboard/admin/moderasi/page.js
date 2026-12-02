@@ -1,14 +1,33 @@
+import { connection } from "next/server";
+
+import PageHeader from "@/components/dashboard/PageHeader";
 import ModerationWorkspace from "@/components/admin/ModerationWorkspace";
-import { requireRole } from "@/lib/auth/session";
-import { listModerationProperties } from "@/lib/services/properties";
+import { listAdminProperties } from "@/lib/services/properties";
 
-export const metadata = { title: "Moderasi Data" };
-export const instant = false;
+export const metadata = {
+  title: "Moderasi Listing",
+};
 
-/** Moderasi listing tayang di dalam shell dashboard admin (SRS-F-ADM-06). */
 export default async function AdminModerationPage() {
-  await requireRole("admin", "/dashboard/admin/moderasi");
-  const items = await listModerationProperties();
+  // Memastikan halaman dirender saat request,
+  // bukan saat proses prerendering build.
+  await connection();
 
-  return <ModerationWorkspace items={items} />;
+  const result = await listAdminProperties({
+    page: 1,
+    pageSize: 100,
+    verificationStatus: "approved",
+  });
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow={["Portal Admin", "Moderasi"]}
+        title="Moderasi Listing"
+        description="Sembunyikan listing terverifikasi yang melanggar ketentuan dengan mencatat alasan moderasi."
+      />
+
+      <ModerationWorkspace items={result.items} />
+    </div>
+  );
 }

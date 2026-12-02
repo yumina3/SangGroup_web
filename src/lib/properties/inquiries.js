@@ -8,9 +8,7 @@ import { logger } from "@/lib/logging/logger";
  * Pengajuan pembeli (kunjungan & minat beli) beserta riwayat statusnya.
  *
  * Data dibaca dari `property_inquiries` dan `inquiry_updates` di Supabase.
- * `preferred_at` menyimpan usulan pembeli, sedangkan `scheduled_at` diisi agen
- * saat kunjungan dikonfirmasi. Catatan tindak lanjut tetap ditampilkan sebagai
- * konteks tambahan.
+ * Jadwal usulan dan tawaran harga dibaca dari kolom persisten pada pengajuan.
  */
 
 const INQUIRY_SELECT = Prisma.sql`
@@ -18,8 +16,9 @@ const INQUIRY_SELECT = Prisma.sql`
   i.inquiry_type::text AS "type",
   i.status::text AS "status",
   i.message,
-  i.preferred_at AS "preferredAt",
+  i.proposed_visit_at AS "proposedVisitAt",
   i.scheduled_at AS "scheduledAt",
+  i.offer_price::text AS "offerPrice",
   i.created_at AS "createdAt",
   i.updated_at AS "updatedAt",
   p.id::text AS "propertyId",
@@ -77,6 +76,9 @@ function mapInquiry(row, updates) {
     type: row.type,
     status: row.status,
     message: row.message,
+    proposedVisitAt: row.proposedVisitAt,
+    scheduledAt: row.scheduledAt,
+    offerPrice: row.offerPrice == null ? null : Number(row.offerPrice),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     preferredAt: row.preferredAt,
@@ -101,7 +103,7 @@ function mapInquiry(row, updates) {
       createdAt: update.createdAt,
     })),
     scheduleNote: scheduleUpdate?.note ?? null,
-    scheduleAt: row.scheduledAt ?? scheduleUpdate?.createdAt ?? null,
+    scheduleAt: row.scheduledAt ?? row.proposedVisitAt ?? scheduleUpdate?.createdAt ?? null,
   };
 }
 

@@ -170,6 +170,9 @@ function serializeInquiry(
     id: inquiry.id,
     inquiryType: inquiry.inquiryType,
     message: inquiry.message,
+    proposedVisitAt: inquiry.proposedVisitAt?.toISOString() ?? null,
+    scheduledAt: inquiry.scheduledAt?.toISOString() ?? null,
+    offerPrice: inquiry.offerPrice == null ? null : Number(inquiry.offerPrice),
     status: inquiry.status,
     createdAt: inquiry.createdAt.toISOString(),
     updatedAt: inquiry.updatedAt.toISOString(),
@@ -216,7 +219,7 @@ function serializeInquiry(
 /**
  * Pembeli mengirim pengajuan (FR-27, FR-30).
  * @param {string} buyerId
- * @param {{ propertyId: string, inquiryType: "kunjungan"|"minat_beli", message?: string, preferredAt?: string|null }} input
+ * @param {{ propertyId: string, inquiryType: "kunjungan"|"minat_beli", proposedVisitAt?: Date, offerPrice?: number, message?: string }} input
  */
 export async function createInquiry(buyerId, input) {
   const db = getDb();
@@ -235,8 +238,8 @@ export async function createInquiry(buyerId, input) {
       status: 404,
     });
   }
-  if (property.businessStatus === "terjual") {
-    throw new AppError(ERROR_CODES.CONFLICT, "Properti ini sudah terjual.", { status: 409 });
+  if (property.businessStatus !== "tersedia") {
+    throw new AppError(ERROR_CODES.CONFLICT, "Pengajuan hanya dapat dibuat untuk properti yang masih tersedia.", { status: 409 });
   }
   if (property.ownerId === buyerId) {
     throw new AppError(ERROR_CODES.FORBIDDEN, "Anda tidak bisa mengajukan properti sendiri.", {
@@ -275,10 +278,8 @@ export async function createInquiry(buyerId, input) {
           propertyId: input.propertyId,
           inquiryType: input.inquiryType,
           message: input.message ? input.message : null,
-          preferredAt,
-          // Constraint `property_inquiries_visit_schedule_required` membaca
-          // kolom ini untuk pengajuan bertipe kunjungan.
-          proposedVisitAt: preferredAt,
+          proposedVisitAt: input.proposedVisitAt ?? null,
+          offerPrice: input.offerPrice == null ? null : BigInt(Math.round(input.offerPrice)),
           status: "menunggu",
           assignedById: agent?.id ?? null,
           assignedAt: agent ? new Date() : null,
@@ -336,7 +337,7 @@ export async function createInquiry(buyerId, input) {
     if (error?.code === "P2002") {
       throw new AppError(
         ERROR_CODES.CONFLICT,
-        "Sudah ada pengajuan aktif untuk properti ini. Tunggu tanggapan agen.",
+        "Sudah ada pengajuan aktif dengan jenis yang sama untuk properti ini. Tunggu tanggapan agen.",
         { status: 409 },
       );
     }
@@ -352,8 +353,8 @@ export async function getInquiryForUser(user, inquiryId) {
       id: inquiryId,
       ...(user.role === "admin"
         ? {}
-        : user.role === "agent"
-          ? { assignedById: user.id }
+        : user.role === "seller"
+          ? { property: { ownerId: user.id } }
           : { buyerId: user.id }),
     },
     include: INQUIRY_INCLUDE,
@@ -377,10 +378,7 @@ export async function listBuyerInquiries(buyerId, { page = 1, pageSize = 20 } = 
   const db = getDb();
   const where = { buyerId };
 
-  // Daftar + hitungan dibaca paralel, bukan `$transaction([...])`: transaksi
-  // interaktif di pooler Supabase sering melewati batas 5 detik (P2028),
-  // sementara pembacaan halaman tidak perlu atomik.
-  const [total, rows] = await Promise.all([
+  const [total, rows] = await db.$transaction([
     db.propertyInquiry.count({ where }),
     db.propertyInquiry.findMany({
       where,
@@ -417,7 +415,7 @@ export async function listAgentInquiries(
     ...(inquiryType ? { inquiryType } : {}),
   };
 
-  const [total, rows] = await Promise.all([
+  const [total, rows] = await db.$transaction([
     db.propertyInquiry.count({ where }),
     db.propertyInquiry.findMany({
       where,
@@ -453,7 +451,7 @@ export async function listAllInquiries({
     ...(status ? { status } : {}),
     ...(assignment === "unassigned" ? { assignedById: null } : {}),
   };
-  const [total, rows] = await Promise.all([
+  const [total, rows] = await db.$transaction([
     db.propertyInquiry.count({ where }),
     db.propertyInquiry.findMany({
       where,
@@ -538,7 +536,7 @@ async function transferToNextAgent(tx, { inquiry, actorId, note, title }) {
  * Agen/admin memperbarui status pengajuan (FR-36, VL-17).
  * @param {{ id: string, role: string }} actor
  */
-export async function updateInquiryStatus(actor, inquiryId, { status, note = "", scheduledAt = null }) {
+export async function updateInquiryStatus(actor, inquiryId, { status, note, scheduledAt }) {
   const db = getDb();
 
   const inquiry = await db.propertyInquiry.findFirst({
@@ -554,31 +552,11 @@ export async function updateInquiryStatus(actor, inquiryId, { status, note = "",
     throw new AppError(ERROR_CODES.NOT_FOUND, "Pengajuan tidak ditemukan.", { status: 404 });
   }
 
-  // Penolakan oleh agen bukan status final: pengajuan dialihkan ke agen
-  // berikutnya agar lead tidak hilang. Penolakan oleh admin tetap final.
-  if (actor.role === "agent" && status === "ditolak") {
-    if (!ACTIVE_INQUIRY_STATUSES.includes(inquiry.status)) {
-      throw new AppError(ERROR_CODES.CONFLICT, "Pengajuan ini sudah final.", { status: 409 });
-    }
-    const { notificationIds } = await db.$transaction((tx) =>
-      transferToNextAgent(tx, {
-        inquiry,
-        actorId: actor.id,
-        note: note?.trim() ? note.trim().slice(0, 400) : "Agen penerima menolak pengajuan.",
-        title: "Pengajuan dialihkan ke Anda",
-      }),
-    );
-    await enqueueAll(notificationIds);
-    logger.info(
-      { event: "inquiry.transferred", inquiryId, actorId: actor.id },
-      "Pengajuan dialihkan",
-    );
-
-    const fresh = await db.propertyInquiry.findUnique({
-      where: { id: inquiryId },
-      include: INQUIRY_INCLUDE,
-    });
-    return serializeInquiry(fresh, { includeBuyerContact: false });
+  if (status === "kunjungan_dijadwalkan" && !scheduledAt) {
+    throw new AppError(ERROR_CODES.VALIDATION, "Tanggal dan jam kunjungan wajib ditentukan.", { status: 422, fieldErrors: { scheduledAt: "Jadwal kunjungan wajib diisi" } });
+  }
+  if (scheduledAt && new Date(scheduledAt).getTime() <= Date.now()) {
+    throw new AppError(ERROR_CODES.VALIDATION, "Jadwal kunjungan harus berada di masa mendatang.", { status: 422, fieldErrors: { scheduledAt: "Pilih waktu di masa mendatang" } });
   }
 
   const allowed = INQUIRY_TRANSITIONS[inquiry.status] ?? [];
@@ -636,16 +614,8 @@ export async function updateInquiryStatus(actor, inquiryId, { status, note = "",
 
   const notificationId = await db.$transaction(async (tx) => {
     const updated = await tx.propertyInquiry.updateMany({
-      where: {
-        id: inquiryId,
-        status: inquiry.status,
-        ...(actor.role === "agent" ? { assignedById: actor.id } : {}),
-      },
-      data: {
-        status,
-        ...(status === "kunjungan_dijadwalkan" ? { scheduledAt: resolvedSchedule } : {}),
-        ...(claimedAt ? { claimedAt } : {}),
-      },
+      where: { id: inquiryId, status: inquiry.status },
+      data: { status, ...(scheduledAt ? { scheduledAt: new Date(scheduledAt) } : {}) },
     });
     if (updated.count === 0) {
       throw new AppError(ERROR_CODES.CONFLICT, "Pengajuan sudah berubah. Muat ulang halaman.", {
@@ -921,9 +891,9 @@ export async function sellerTransition(agentId, inquiryId, input) {
       status: 422,
     });
   }
-  return updateInquiryStatus({ id: agentId, role: "agent" }, inquiryId, {
+  return updateInquiryStatus({ id: agentId, role: "seller" }, inquiryId, {
     status,
-    note: input.note ?? "",
-    scheduledAt: input.scheduledAt ?? null,
+    note: input.note,
+    scheduledAt: input.scheduledAt,
   });
 }

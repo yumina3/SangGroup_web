@@ -18,7 +18,7 @@ import {
 function associatedAgent(inquiry) {
   const update = [...inquiry.history]
     .reverse()
-    .find((item) => item.actorRole === "agent" && item.actorName);
+    .find((item) => item.actorRole === "seller" && item.actorName);
   return update?.actorName ?? null;
 }
 
@@ -124,7 +124,7 @@ export default function BuyerTrackingCards({ inquiries = [] }) {
         </div>
 
         <Link
-          href="/dashboard/pembeli/jadwal"
+          href="/dashboard/pembeli/pengajuan"
           className="mt-4 inline-flex items-center gap-1.5 border-t border-brand-line pt-3 text-[10px] font-bold uppercase tracking-[0.08em] text-brand-deep no-underline transition-colors hover:text-brand-gold"
         >
           Buka jadwal kunjungan
@@ -192,7 +192,7 @@ export default function BuyerTrackingCards({ inquiries = [] }) {
         </div>
 
         <Link
-          href="/dashboard/pembeli/status"
+          href="/dashboard/pembeli/pengajuan"
           className="mt-4 inline-flex items-center gap-1.5 border-t border-brand-line pt-3 text-[10px] font-bold uppercase tracking-[0.08em] text-brand-deep no-underline transition-colors hover:text-brand-gold"
         >
           Lihat status pengajuan

@@ -3,6 +3,7 @@ import {
   IconBadge,
   IconHome,
   IconList,
+  IconMail,
   IconMap,
   IconSettings,
   IconTableChart,
@@ -53,6 +54,12 @@ export const ADMIN_NAV_GROUPS = [
         href: "/dashboard/admin/kategori",
         status: ADMIN_NAV_STATUS.ready,
         icon: IconList,
+      },
+      {
+        label: "Pesan Kontak",
+        href: "/dashboard/admin/pesan-kontak",
+        status: ADMIN_NAV_STATUS.ready,
+        icon: IconMail,
       },
       {
         label: "Moderasi Data",

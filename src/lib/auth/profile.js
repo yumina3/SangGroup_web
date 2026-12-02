@@ -38,7 +38,7 @@ function decorateProfile(
     // SRS hanya punya is_active, jadi status "pending" diturunkan di sini.
     status: profile.isActive
       ? "active"
-      : profile.role === "agent"
+      : profile.role === "seller"
         ? "pending"
         : "inactive",
   };
@@ -167,12 +167,12 @@ export async function upsertAgentProfile({ id, fullName, phone }) {
   try {
     const profile = await getDb().profile.upsert({
       where: { id },
-      update: { fullName, phone, role: "agent" },
+      update: { fullName, phone, role: "seller" },
       create: {
         id,
         fullName,
         phone,
-        role: "agent",
+        role: "seller",
         isActive: false,
       },
       select: PROFILE_SELECT,

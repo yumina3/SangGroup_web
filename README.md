@@ -7,17 +7,18 @@ Satu aplikasi **Next.js 16 (App Router)** yang menggabungkan:
 - **Backend** — schema Prisma + migrasi + seed, Supabase Auth (SSR), Route
   Handler REST, service layer, RLS, Web Push, dan worker notifikasi.
 
-Semua datadashboard agen (Ringkasan, Properti, Pengajuan, Deals, Pesan, Tugas,
-Kontak, Analitik, Kinerja) sekarang berasal dari **data persisten yang sama**:
-`profiles`, `properties`, `property_inquiries`, `inquiry_updates`, dan
-`notifications`. Tidak ada tabel baru untuk deals/pesan/tugas/kontak —
-fitur-fitur tersebut adalah tampilan turunan dari pengajuan dan notifikasi.
+Data operasional inti memakai `profiles`, `properties`, `property_images`,
+`property_inquiries`, `inquiry_updates`, `favorites`, `notifications`, dan
+`verification_logs`. Pesan umum dari formulir `/kontak` disimpan terpisah di
+`contact_messages`; pesan tersebut bukan pengajuan minat properti. Modul CRM
+lanjutan (Deals, Pesan agen, Tugas, Kontak CRM, Analitik dan Kinerja) berada di
+luar lingkup SRS dan tidak ditampilkan pada menu utama agen.
 
 ---
 
 ## 1. Prasyarat
 
-- Node.js 20 LTS atau lebih baru.
+- Node.js 22.16 LTS atau lebih baru (worker dan seed memakai berkas .mts).
 - PostgreSQL / Supabase project (Auth + Storage + Database).
 - Redis (untuk antrean notifikasi BullMQ). Bisa menjalankan
   `docker compose up -d` memakai `docker-compose.yml` yang disediakan.
@@ -30,9 +31,8 @@ cp .env.example .env           # Windows: Copy-Item .env.example .env
 ```
 
 > **Penting:** gunakan nama file `.env`, bukan hanya `.env.local`. Next.js
-> membaca keduanya, tetapi `prisma7.config.ts` memakai `dotenv/config`, dan
-> `dotenv` hanya memuat `.env`. Tanpa `.env`, perintah `db:migrate`, `db:seed`,
-> dan `db:generate` tidak melihat `DATABASE_URL`.
+> `prisma7.config.ts` memuat `.env.local` dan `.env`. Gunakan `.env` agar
+> semua skrip CLI dan worker membaca variabel yang sama.
 
 Isi `.env` (lihat `.env.example` untuk daftar lengkap):
 
@@ -40,9 +40,10 @@ Isi `.env` (lihat `.env.example` untuk daftar lengkap):
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase Project Settings → API |
 | `SUPABASE_SERVICE_ROLE_KEY` | **Server only** — untuk seed, admin, dan upload foto |
-| `DATABASE_URL` | Connection string Postgres (direct/session pooler) |
+| `DATABASE_URL` | Connection string transaction pooler untuk aplikasi |
+| `DIRECT_URL` | Direct/session pooler untuk Prisma migrate |
 | `SUPABASE_STORAGE_BUCKET` | Bucket foto properti (public) |
-| `REDIS_URL` | Antrean notifikasi, contoh `redis://localhost:6379` |
+| `REDIS_URL` | BullMQ dan shared rate limit; gunakan koneksi Redis TCP yang kompatibel, contoh lokal `redis://localhost:6379` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push. Buat dengan `npx web-push generate-vapid-keys` |
 | `LOG_LEVEL` | `trace` … `error` (opsional, default `info`) |
 
@@ -70,6 +71,7 @@ kosong supaya UI tetap bisa dirender.
 | --- | --- | --- |
 | Admin | `admin@sanggroup.id` | `admin12345` |
 | Agen | `nadia.prameswari@sanggroup.id` | `penjual12345` |
+| Agen | `bima.santoso@sanggroup.id` | `penjual12345` |
 | Pembeli | `rani.hartono@gmail.com` | `pembeli12345` |
 | Pembeli | `arif.setyawan@gmail.com` | `pembeli12345` |
 
@@ -93,20 +95,15 @@ Portal login: `/login` (pembeli), `/login-agen`, `/login-admin`.
 
 ### Halaman
 
-- **Publik**: beranda, profil proyek (Sang Dipa), katalog properti dengan peta,
-  detail properti, favorit, dan form pengajuan.
+- **Publik**: beranda, profil proyek, katalog `/properti` dengan peta/filter,
+  detail `/properti/[slug]`, favorit, dan form pengajuan kunjungan/minat beli.
 - **Auth**: registrasi pembeli/agen, login 3 portal, lupa/status akun, logout.
-- **Pembeli** (`/dashboard/pembeli`, `/akun`): ringkasan, favorit, jadwal,
-  status pengajuan, notifikasi Web Push.
-- **Agen** (`/dashboard/penjual`): ringkasan, properti (+ form/ubah),
-  pengajuan, deals, pesan, tugas, kontak, analitik, kinerja, pengaturan,
-  bantuan.
-- **Admin** (`/dashboard/admin`): verifikasi listing, moderasi data, kategori,
-  pengguna, rekap, dan pengaturan akun.
-- **Pengaturan akun** (`/dashboard/penjual/pengaturan`,
-  `/dashboard/admin/pengaturan`): ubah nama & nomor WhatsApp, foto profil
-  (unggah/hapus), ganti kata sandi, dan pratinjau preferensi notifikasi. Form
-  yang sama dipakai kedua portal; hanya email dan peran yang dikunci.
+- **Pembeli** (`/dashboard/pembeli`): ringkasan, favorit, pengajuan gabungan,
+  pengaturan profil, dan notifikasi Web Push.
+- **Agen** (`/dashboard/penjual`): ringkasan, CRUD properti, foto Storage,
+  pengajuan masuk dan tindak lanjut, pengaturan profil, serta notifikasi.
+- **Admin** (`/dashboard/admin`): verifikasi dan moderasi listing, persetujuan
+  agen, kategori, proyek, pengguna, rekap, dan inbox pesan kontak.
 
 ### API & data
 
@@ -116,8 +113,9 @@ Portal login: `/login` (pembeli), `/login-agen`, `/login-admin`.
   tabel `profiles` (bukan dari metadata yang bisa diubah pengguna).
 - Akses lintas akun dicegah di service layer dan kebijakan RLS Supabase.
 - `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/ERD.md`, dan `docs/DEMO.md`
-  berisi kontrak endpoint, arsitektur, model data, dan skenario verifikasi
-  (termasuk uji IDOR/RLS).
+  mendokumentasikan endpoint, arsitektur, relasi data, dan skenario pengujian.
+- `docs/PRD.md`, `docs/SRS.md`, dan `docs/Technical_Requirements.md` menjadi acuan kebutuhan.
+- `docs/Requirements.xlsx` menyimpan file Requirements asli dari tim.
 
 ## 6. Verifikasi cepat
 

@@ -78,12 +78,12 @@ export default function UserManager({ users, currentUserId, recap }) {
     inactive: users.filter((user) => !user.isActive).length,
     byRole: {
       admin: users.filter((user) => user.role === "admin").length,
-      agent: users.filter((user) => user.role === "agent").length,
+      agent: users.filter((user) => user.role === "seller").length,
       buyer: users.filter((user) => user.role === "buyer").length,
     },
     activeByRole: {
       admin: users.filter((user) => user.role === "admin" && user.isActive).length,
-      agent: users.filter((user) => user.role === "agent" && user.isActive).length,
+      agent: users.filter((user) => user.role === "seller" && user.isActive).length,
       buyer: users.filter((user) => user.role === "buyer" && user.isActive).length,
     },
   };
@@ -316,18 +316,26 @@ export default function UserManager({ users, currentUserId, recap }) {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <select
-            aria-label="Filter peran"
-            value={roleFilter}
-            onChange={(event) => changeRole(event.target.value)}
-            className="h-9 min-w-0 cursor-pointer rounded-lg border border-ag-line bg-white px-2.5 text-[12px] font-medium text-ag-slate focus:border-ag-gold-base focus:outline-none"
-          >
-            <option value="">Semua peran</option>
-            <option value="admin">Admin</option>
-            <option value="agent">Penjual/Agen</option>
-            <option value="buyer">Pembeli</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2 rounded-lg bg-ag-ivory-surface px-3">
+            <label
+              htmlFor="user-role-filter"
+              className="text-[11.5px] font-medium text-ag-slate-secondary"
+            >
+              Peran:
+            </label>
+            <select
+              id="user-role-filter"
+              value={roleFilter}
+              onChange={(event) => changeRole(event.target.value)}
+              className="h-10 cursor-pointer bg-transparent text-[12.5px] font-medium text-ag-slate focus:outline-none"
+            >
+              <option value="">Semua</option>
+              <option value="admin">Admin</option>
+              <option value="seller">Penjual/Agen</option>
+              <option value="buyer">Pembeli</option>
+            </select>
+          </div>
 
           <select
             aria-label="Filter status"
@@ -655,7 +663,7 @@ export default function UserManager({ users, currentUserId, recap }) {
                 className="h-10 w-full rounded-lg border border-ag-line bg-white px-3 text-[13px] text-ag-slate focus:border-ag-gold-base focus:outline-none"
               >
                 <option value="buyer">Pembeli</option>
-                <option value="agent">Penjual/Agen</option>
+                <option value="seller">Penjual/Agen</option>
                 <option value="admin">Admin</option>
               </select>
             </div>

@@ -58,7 +58,7 @@ function imageUrl(path) {
   if (!base) return null;
 
   const bucket =
-    process.env.NEXT_PUBLIC_SUPABASE_PROPERTY_BUCKET || "property-images";
+    process.env.SUPABASE_STORAGE_BUCKET || "property-images";
   return `${base.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/${path.replace(/^\/+/, "")}`;
 }
 

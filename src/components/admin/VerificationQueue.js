@@ -1,4 +1,5 @@
 import ListingVerifyButtons from "@/components/admin/ListingVerifyButtons";
+import Link from "next/link";
 import ActionButton from "@/components/dashboard/ActionButton";
 import Panel from "@/components/dashboard/Panel";
 import { EmptyState } from "@/components/dashboard/States";
@@ -91,6 +92,7 @@ export default function VerificationQueue({
                       <p className="mt-0.5 text-[11px] text-ag-slate-secondary">
                         {item.location}
                       </p>
+                      <Link href={`/dashboard/admin/listing/${item.id}`} className="mt-1 inline-block text-[11px] font-semibold text-ag-forest underline">Lihat detail lengkap</Link>
                     </td>
                     <td className="px-5 py-3 text-[12px] text-ag-slate-secondary">
                       {item.agentName}
@@ -127,6 +129,7 @@ export default function VerificationQueue({
                     <p className="mt-0.5 text-[11px] text-ag-slate-secondary">
                       {item.location} · {item.agentName}
                     </p>
+                    <Link href={`/dashboard/admin/listing/${item.id}`} className="mt-1 inline-block text-[11px] font-semibold text-ag-forest underline">Lihat detail lengkap</Link>
 
                     <div className="mt-2.5 flex flex-wrap items-end justify-between gap-2">
                       <div>

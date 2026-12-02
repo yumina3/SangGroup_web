@@ -41,11 +41,14 @@ function actionLabel(next) {
  * - Tombol tindak lanjut hanya menampilkan transisi yang sah menurut matriks
  *   SRS §6.8 (`transitions` dikirim dari server) dan diverifikasi ulang dengan
  *   `isAllowedTransition` sebelum dikirim.
- * - Tindak lanjut disimpan melalui Server Action: catatan wajib (minimal 5
- *   karakter) dan jadwal kunjungan wajib di masa depan saat menjadwalkan.
+ * - Tindak lanjut memerlukan catatan (minimal 5 karakter) dan, untuk jadwal
+ *   ulang, tanggal kunjungan baru di masa depan.
+ * - Tindak lanjut disimpan melalui Route Handler dan Prisma, lalu halaman
+ *   dimuat ulang dari data database.
  */
 export default function InquiryBoard({ items, properties, transitions, filterLabel, focusId = null }) {
   const [editing, setEditing] = useState(null);
+  const router = useRouter();
 
   const propertyById = new Map(properties.map((item) => [item.id, item]));
 
@@ -67,7 +70,8 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
     <>
       <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         {items.map((inquiry) => {
-          const statusMeta = INQUIRY_STATUS[inquiry.status] ?? INQUIRY_STATUS.PENDING;
+          const status = inquiry.status;
+          const statusMeta = INQUIRY_STATUS[status] ?? INQUIRY_STATUS.PENDING;
           const typeMeta = INQUIRY_TYPE[inquiry.type] ?? INQUIRY_TYPE.VISIT;
           const actions = (transitions[inquiry.status] ?? []).filter((next) =>
             isAllowedTransition(inquiry.status, next),
@@ -77,7 +81,6 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
           const highlighted = focusId === inquiry.id;
           const note = inquiry.sellerNote;
           const scheduledAt = inquiry.scheduledAt;
-          const preferredAt = inquiry.preferredAt;
 
           return (
             <li
@@ -157,6 +160,7 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
                     Catatan tindak lanjut: {note}
                   </p>
                 ) : null}
+
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-ag-ivory-surface px-4 py-2.5">
@@ -206,6 +210,18 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
           inquiry={editing.inquiry}
           next={editing.next}
           onClose={() => setEditing(null)}
+          onSave={async (payload) => {
+            const statusMap = { CONFIRMED: "dihubungi", RESCHEDULED: "kunjungan_dijadwalkan", REJECTED: "ditolak", COMPLETED: "selesai" };
+            const response = await fetch(`/api/agent/inquiries/${editing.inquiry.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: statusMap[editing.next], note: payload.note, ...(payload.scheduledAt ? { scheduledAt: payload.scheduledAt } : {}) }),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result?.error?.message ?? "Tindak lanjut gagal disimpan.");
+            setEditing(null);
+            router.refresh();
+          }}
         />
       ) : null}
     </>
@@ -219,30 +235,12 @@ function placeholderFor(next) {
   return "Ringkas hasil kunjungan atau kesepakatan dengan pembeli.";
 }
 
-/** Nilai awal input date/time (zona Asia/Jakarta) dari ISO jadwal. */
-function jakartaInputParts(value) {
-  if (!value) return { date: "", time: "09:00" };
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return { date: "", time: "09:00" };
-
-  return {
-    date: new Intl.DateTimeFormat("en-CA", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      timeZone: "Asia/Jakarta",
-    }).format(date),
-    time: new Intl.DateTimeFormat("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-      timeZone: "Asia/Jakarta",
-    }).format(date),
-  };
-}
-
-function FollowUpDialog({ inquiry, next, onClose }) {
-  const router = useRouter();
+function FollowUpDialog({ inquiry, next, onClose, onSave }) {
+  const [note, setNote] = useState(inquiry.sellerNote ?? "");
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("09:00");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
   const initial = jakartaInputParts(inquiry.scheduledAt ?? inquiry.preferredAt);
   const [note, setNote] = useState(inquiry.sellerNote ?? "");
@@ -256,39 +254,14 @@ function FollowUpDialog({ inquiry, next, onClose }) {
 
   async function save() {
     const result = validateFollowUp({ next, note, scheduledAt });
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-
-    setBusy(true);
-    setError("");
-    const response = await respondInquiryAction({
-      inquiryId: inquiry.id,
-      next,
-      note: result.note,
-      scheduledAt,
-    });
-    setBusy(false);
-
-    if (!response.ok) {
-      setError(response.formError ?? "Gagal menyimpan tindak lanjut.");
-      return;
-    }
-
-    if (next === "REJECTED") {
-      toast.push("Pengajuan ditolak dan dialihkan otomatis ke agen berikutnya.", "success");
-    } else {
-      toast.push(
-        `Tindak lanjut tersimpan: status ${labelOf(INQUIRY_STATUS, inquiry.status)} → ${labelOf(
-          INQUIRY_STATUS,
-          next,
-        )}.`,
-        "success",
-      );
-    }
-    onClose();
-    router.refresh();
+    if (!result.ok) { setError(result.message); return; }
+    setBusy(true); setError("");
+    try {
+      await onSave({ note: result.note, scheduledAt });
+      toast.push("Tindak lanjut berhasil disimpan.", "success");
+    } catch (saveError) {
+      setError(saveError.message || "Tindak lanjut gagal disimpan.");
+    } finally { setBusy(false); }
   }
 
   return (
@@ -308,8 +281,8 @@ function FollowUpDialog({ inquiry, next, onClose }) {
           <ActionButton variant="outline" size="md" onClick={onClose} disabled={busy}>
             Batal
           </ActionButton>
-          <ActionButton variant="primary" size="md" onClick={save} pending={busy}>
-            Simpan tindak lanjut
+          <ActionButton variant="primary" size="md" onClick={save} disabled={busy}>
+            {busy ? "Menyimpan..." : "Simpan tindak lanjut"}
           </ActionButton>
         </>
       }

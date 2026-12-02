@@ -80,7 +80,7 @@ export default async function AgentLoginPage({ searchParams }) {
 
   return (
     <PortalAuthShell
-      portal="agent"
+      portal="seller"
       title="Masuk ke Portal Penjual"
       description="Kelola listing properti, tindak lanjuti pengajuan pembeli, dan atur profil agen dari satu tempat."
       notice={notice}
@@ -106,7 +106,7 @@ export default async function AgentLoginPage({ searchParams }) {
       ) : (
         <PortalLoginForm
           action={agentLoginAction}
-          portal="agent"
+          portal="seller"
           next={next ?? undefined}
         />
       )}

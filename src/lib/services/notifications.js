@@ -28,6 +28,7 @@ export const NOTIFICATION_TYPES = {
   INQUIRY_UNASSIGNED: "INQUIRY_UNASSIGNED",
   MESSAGE_RECEIVED: "MESSAGE_RECEIVED",
   CONTACT_STATUS: "CONTACT_STATUS",
+  CONTACT_RECEIVED: "CONTACT_RECEIVED",
   TASK_DUE: "TASK_DUE",
 };
 
@@ -87,9 +88,7 @@ export async function listNotifications(userId, { page = 1, pageSize = 20, unrea
   const db = getDb();
   const where = { userId, ...(unreadOnly ? { readAt: null } : {}) };
 
-  // Paralel, bukan `$transaction([...])` (lihat getAdminRecap): pembacaan
-  // halaman tidak perlu atomik dan tidak boleh menabrak batas transaksi 5 detik.
-  const [rows, total, unread] = await Promise.all([
+  const [rows, total, unread] = await db.$transaction([
     db.notification.findMany({
       where,
       orderBy: { createdAt: "desc" },

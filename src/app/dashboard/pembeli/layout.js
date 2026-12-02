@@ -5,10 +5,9 @@ import { requireRole } from "@/lib/auth/session";
 const NAV = [
   { label: "Ringkasan", href: "/dashboard/pembeli" },
   { label: "Favorit", href: "/dashboard/pembeli/favorit" },
-  { label: "Jadwal Kunjungan", href: "/dashboard/pembeli/jadwal" },
-  { label: "Status Minat", href: "/dashboard/pembeli/status" },
-  { label: "Pesan", href: "/dashboard/pembeli/pesan" },
-  { label: "Jelajahi Properti", href: "/sang-dipa" },
+  { label: "Pengajuan Saya", href: "/dashboard/pembeli/pengajuan" },
+  { label: "Pengaturan", href: "/dashboard/pembeli/pengaturan" },
+  { label: "Jelajahi Properti", href: "/properti" },
 ];
 
 /** Membaca sesi di setiap request. */

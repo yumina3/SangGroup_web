@@ -50,7 +50,8 @@ function slugify(value) {
 
 const ACCOUNTS = [
   { email: "admin@sanggroup.id", password: "admin12345", fullName: "Admin SANG Group", phone: "+6281200000001", role: "admin" },
-  { email: "nadia.prameswari@sanggroup.id", password: "penjual12345", fullName: "Nadia Prameswari", phone: "+6281200110022", role: "agent" },
+  { email: "nadia.prameswari@sanggroup.id", password: "penjual12345", fullName: "Nadia Prameswari", phone: "+6281200110022", role: "seller" },
+  { email: "bima.santoso@sanggroup.id", password: "penjual12345", fullName: "Bima Santoso", phone: "+6281200110033", role: "seller" },
   { email: "rani.hartono@gmail.com", password: "pembeli12345", fullName: "Rani Hartono", phone: "+6281357001122", role: "buyer" },
   { email: "arif.setyawan@gmail.com", password: "pembeli12345", fullName: "Arif Setyawan", phone: "+6281212003344", role: "buyer" },
 ];
@@ -143,6 +144,7 @@ const CATEGORIES = [
 const PROPERTIES = [
   {
     slug: "rumah-tipe-36-sang-dipa",
+    owner: "nadia",
     title: "Rumah Tipe 36 — Sang Dipa",
     project: "sang-dipa",
     category: "rumah",
@@ -161,6 +163,7 @@ const PROPERTIES = [
   },
   {
     slug: "rumah-tipe-45-sang-wira",
+    owner: "bima",
     title: "Rumah Tipe 45 — Sang Wira",
     project: "sang-wira",
     category: "rumah",
@@ -179,6 +182,7 @@ const PROPERTIES = [
   },
   {
     slug: "rumah-tipe-60-sang-naya",
+    owner: "nadia",
     title: "Rumah Tipe 60 — Sang Naya",
     project: "sang-naya",
     category: "rumah",
@@ -196,6 +200,7 @@ const PROPERTIES = [
   },
   {
     slug: "ruko-dua-lantai-sang-wira",
+    owner: "bima",
     title: "Ruko Dua Lantai — Sang Wira",
     project: "sang-wira",
     category: "ruko",
@@ -213,6 +218,7 @@ const PROPERTIES = [
   },
   {
     slug: "rumah-tipe-72-sang-dipa",
+    owner: "nadia",
     title: "Rumah Tipe 72 — Sang Dipa",
     project: "sang-dipa",
     category: "rumah",
@@ -230,6 +236,7 @@ const PROPERTIES = [
   },
   {
     slug: "kavling-120-sang-naya",
+    owner: "bima",
     title: "Kavling 120 m² — Sang Naya",
     project: "sang-naya",
     category: "kavling",
@@ -274,6 +281,7 @@ async function main() {
 
   const adminId = ids["admin@sanggroup.id"];
   const agentId = ids["nadia.prameswari@sanggroup.id"];
+  const agent2Id = ids["bima.santoso@sanggroup.id"];
   const buyer1 = ids["rani.hartono@gmail.com"];
   const buyer2 = ids["arif.setyawan@gmail.com"];
 
@@ -315,7 +323,7 @@ async function main() {
       where: { slug: property.slug },
       create: {
         projectId: projectIds[property.project],
-        ownerId: agentId,
+        ownerId: property.owner === "bima" ? agent2Id : agentId,
         categoryId: categoryIds[property.category],
         slug: property.slug,
         title: property.title,
@@ -335,6 +343,7 @@ async function main() {
         verifiedAt: property.verificationStatus === "pending" ? null : new Date(),
       },
       update: {
+        ownerId: property.owner === "bima" ? agent2Id : agentId,
         price: property.price,
         businessStatus: property.businessStatus,
         verificationStatus: property.verificationStatus,
@@ -368,6 +377,7 @@ async function main() {
         buyerId: buyer1,
         property: "rumah-tipe-36-sang-dipa",
         inquiryType: "kunjungan",
+        proposedVisitAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
         message: "Ingin melihat unit dan lingkungan pada pagi hari.",
         status: "menunggu",
         updates: [{ note: "Pengajuan dikirim pembeli." }],
@@ -376,6 +386,7 @@ async function main() {
         buyerId: buyer2,
         property: "rumah-tipe-45-sang-wira",
         inquiryType: "minat_beli",
+        offerPrice: 725_000_000,
         message: "Apakah harga bisa dinegosiasi untuk pembayaran tunai?",
         status: "dihubungi",
         updates: [{ note: "Agen menghubungi pembeli via WhatsApp." }],
@@ -384,6 +395,8 @@ async function main() {
         buyerId: buyer1,
         property: "rumah-tipe-60-sang-naya",
         inquiryType: "kunjungan",
+        proposedVisitAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+        scheduledAt: new Date(Date.now() + 6 * 24 * 60 * 60 * 1000),
         message: "Minta simulasi KPR dan memastikan unit masih tersedia.",
         status: "kunjungan_dijadwalkan",
         updates: [{ note: "Kunjungan dijadwalkan akhir pekan." }],
@@ -392,6 +405,7 @@ async function main() {
         buyerId: buyer2,
         property: "ruko-dua-lantai-sang-wira",
         inquiryType: "minat_beli",
+        offerPrice: 1_100_000_000,
         message: "Tertarik untuk unit komersial, mohon info skema pembayaran.",
         status: "selesai",
         updates: [{ note: "Deal disepakati; unit tercatat terjual." }],
@@ -400,6 +414,7 @@ async function main() {
         buyerId: buyer2,
         property: "rumah-tipe-60-sang-naya",
         inquiryType: "kunjungan",
+        proposedVisitAt: new Date(Date.now() + 8 * 24 * 60 * 60 * 1000),
         message: "Menanyakan jadwal survei tambahan.",
         status: "ditolak",
         updates: [{ note: "Jadwal bentrok; pembeli diarahkan memilih tanggal lain." }],
@@ -412,6 +427,9 @@ async function main() {
           buyerId: inquiry.buyerId,
           propertyId: propertyIds[inquiry.property],
           inquiryType: inquiry.inquiryType,
+          proposedVisitAt: inquiry.proposedVisitAt ?? null,
+          scheduledAt: inquiry.scheduledAt ?? null,
+          offerPrice: inquiry.offerPrice == null ? null : BigInt(inquiry.offerPrice),
           message: inquiry.message,
           status: inquiry.status,
         },
@@ -451,6 +469,37 @@ async function main() {
     create: { buyerId: buyer2, propertyId: propertyIds["rumah-tipe-45-sang-wira"] },
     update: {},
   });
+  await prisma.favorite.upsert({
+    where: { buyerId_propertyId: { buyerId: buyer1, propertyId: propertyIds["rumah-tipe-60-sang-naya"] } },
+    create: { buyerId: buyer1, propertyId: propertyIds["rumah-tipe-60-sang-naya"] },
+    update: {},
+  });
+  await prisma.favorite.upsert({
+    where: { buyerId_propertyId: { buyerId: buyer2, propertyId: propertyIds["rumah-tipe-36-sang-dipa"] } },
+    create: { buyerId: buyer2, propertyId: propertyIds["rumah-tipe-36-sang-dipa"] },
+    update: {},
+  });
+  await prisma.favorite.upsert({
+    where: { buyerId_propertyId: { buyerId: buyer1, propertyId: propertyIds["kavling-120-sang-naya"] } },
+    create: { buyerId: buyer1, propertyId: propertyIds["kavling-120-sang-naya"] },
+    update: {},
+  });
+
+  console.log("→ Notifikasi demo…");
+  const notificationSeeds = [
+    { userId: agentId, type: "INQUIRY_CREATED", title: "Pengajuan baru", body: "Ada pembeli yang mengajukan kunjungan ke properti Anda.", url: "/dashboard/penjual/pengajuan", dedupeKey: "seed:agent:inquiry:1" },
+    { userId: agent2Id, type: "INQUIRY_CREATED", title: "Minat beli baru", body: "Ada pembeli yang tertarik dengan listing Anda.", url: "/dashboard/penjual/pengajuan", dedupeKey: "seed:agent2:inquiry:1" },
+    { userId: buyer1, type: "INQUIRY_STATUS", title: "Pengajuan diterima", body: "Agen sedang meninjau permintaan kunjungan Anda.", url: "/dashboard/pembeli/status", dedupeKey: "seed:buyer1:status:1" },
+    { userId: buyer2, type: "INQUIRY_STATUS", title: "Agen menghubungi Anda", body: "Silakan periksa tindak lanjut pengajuan minat beli.", url: "/dashboard/pembeli/status", dedupeKey: "seed:buyer2:status:1" },
+    { userId: adminId, type: "PROPERTY_SUBMITTED", title: "Listing menunggu verifikasi", body: "Ada listing baru yang perlu diperiksa.", url: "/dashboard/admin", dedupeKey: "seed:admin:verification:1" },
+  ];
+  for (const notification of notificationSeeds) {
+    await prisma.notification.upsert({
+      where: { dedupeKey: notification.dedupeKey },
+      create: { ...notification, status: "sent", sentAt: new Date() },
+      update: {},
+    });
+  }
 
   console.log("\nSelesai. Akun demo:");
   for (const account of ACCOUNTS) {

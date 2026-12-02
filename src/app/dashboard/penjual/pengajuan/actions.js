@@ -19,7 +19,7 @@ const LEGACY_ACTIONS = ["CONFIRMED", "RESCHEDULED", "REJECTED", "COMPLETED"];
  */
 export async function respondInquiryAction({ inquiryId, next, note, scheduledAt = null }) {
   const user = await getCurrentUser();
-  if (!user || (user.role !== "agent" && user.role !== "admin")) {
+  if (!user || (user.role !== "seller" && user.role !== "admin")) {
     return { ok: false, formError: "Sesi berakhir. Silakan masuk kembali.", fieldErrors: {} };
   }
 

@@ -98,7 +98,7 @@ export default function PortfolioSection({
                     <div className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={fallbackImage.image}
+                        src={property.imageUrl || fallbackImage.image}
                         alt={property.title}
                         className="h-[190px] w-full object-cover"
                         loading="lazy"
@@ -174,7 +174,7 @@ export default function PortfolioSection({
                       </dl>
 
                       <a
-                        href={PORTFOLIO.detailHref}
+                        href={`/properti/${property.slug}`}
                         className="mt-5 inline-flex h-10 items-center justify-center rounded-md bg-[#0d3b2e] text-[10px] font-bold uppercase tracking-[0.12em] text-white no-underline transition-colors hover:bg-[#134e3f]"
                       >
                         {PORTFOLIO.cta}
