@@ -6,7 +6,6 @@ node_modules/
 .env.*.local
 coverage/
 .DS_Store
-<<<<<<< HEAD
 .idea/
 .vscode/
 /uploads
@@ -21,7 +20,3 @@ coverage/
 
 # folder dokumentasi lokal (tidak di-push)
 /docs/
-=======
-*.log
-src/generated/prisma/
->>>>>>> origin/main

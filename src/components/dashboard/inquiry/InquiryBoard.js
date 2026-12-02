@@ -236,11 +236,6 @@ function placeholderFor(next) {
 }
 
 function FollowUpDialog({ inquiry, next, onClose, onSave }) {
-  const [note, setNote] = useState(inquiry.sellerNote ?? "");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("09:00");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const toast = useToast();
   const initial = jakartaInputParts(inquiry.scheduledAt ?? inquiry.preferredAt);
   const [note, setNote] = useState(inquiry.sellerNote ?? "");

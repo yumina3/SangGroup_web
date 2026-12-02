@@ -228,12 +228,25 @@ model PropertyInquiry {
   id          String        @id @default(uuid()) @db.Uuid
   buyerId     String        @map("buyer_id") @db.Uuid
   propertyId  String        @map("property_id") @db.Uuid
-  inquiryType     InquiryType   @map("inquiry_type")
-  message         String?
-  proposedVisitAt DateTime?     @map("proposed_visit_at") @db.Timestamptz(3)
-  scheduledAt     DateTime?     @map("scheduled_at") @db.Timestamptz(3)
-  offerPrice      BigInt?       @map("offer_price")
-  status          InquiryStatus @default(menunggu)
+  inquiryType InquiryType   @map("inquiry_type")
+  message     String?
+  /// Jadwal kunjungan yang diusulkan pembeli (FR-BUY-02).
+  preferredAt DateTime?     @map("preferred_at") @db.Timestamptz(3)
+  /// Salinan usulan jadwal; wajib untuk `kunjungan` menurut constraint database.
+  proposedVisitAt DateTime? @map("proposed_visit_at") @db.Timestamptz(3)
+  /// Jadwal yang sudah dikonfirmasi agen saat menandai kunjungan dijadwalkan.
+  scheduledAt DateTime?     @map("scheduled_at") @db.Timestamptz(3)
+  offerPrice  BigInt?       @map("offer_price")
+  status      InquiryStatus @default(menunggu)
+  /// Agen yang ditugaskan menangani pengajuan ini (round-robin / reassign admin).
+  /// NULL hanya bila belum di-backfill atau tidak ada agen aktif saat dibuat.
+  assignedById     String?   @map("assigned_by_id") @db.Uuid
+  /// Waktu penugasan terakhir; dasar batas waktu respons 24 jam.
+  assignedAt       DateTime? @map("assigned_at") @db.Timestamptz(3)
+  /// Sumber penugasan terakhir: "round_robin" | "owner" | "reassign" | "backfill".
+  assignmentSource String?   @map("assignment_source")
+  /// Diisi saat agen menekan "Terima" (status melewati `menunggu`).
+  claimedAt        DateTime? @map("claimed_at") @db.Timestamptz(3)
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 

@@ -2,10 +2,15 @@
 
 import { useState } from "react";
 
-export default function PropertyInquiryForm({ propertyId, canSubmit, loginHref, isAuthenticated = false, isAvailable = true }) {
+function computeMinimumVisitValue() {
   const minimumVisit = new Date(Date.now() + 60_000);
   minimumVisit.setMinutes(minimumVisit.getMinutes() - minimumVisit.getTimezoneOffset());
-  const minimumVisitValue = minimumVisit.toISOString().slice(0, 16);
+  return minimumVisit.toISOString().slice(0, 16);
+}
+
+export default function PropertyInquiryForm({ propertyId, canSubmit, loginHref, isAuthenticated = false, isAvailable = true }) {
+  // Diinisialisasi sekali lewat initializer useState agar render tetap murni.
+  const [minimumVisitValue] = useState(computeMinimumVisitValue);
   const [type, setType] = useState("kunjungan");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

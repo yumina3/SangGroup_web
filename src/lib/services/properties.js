@@ -755,52 +755,6 @@ export async function verifyProperty(adminId, propertyId, { decision, note }) {
 
 }
 
-/** Sembunyikan listing terverifikasi yang melanggar; alasan dan notifikasi tercatat. */
-export async function moderateProperty(adminId, propertyId, note) {
-  const db = getDb();
-  const property = await db.property.findUnique({
-    where: { id: propertyId },
-    select: { id: true, title: true, ownerId: true, verificationStatus: true },
-  });
-  if (!property) throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
-  if (property.verificationStatus !== "approved") {
-    throw new AppError(ERROR_CODES.CONFLICT, "Hanya listing terverifikasi yang dapat dimoderasi.", { status: 409 });
-  }
-
-  const notificationId = await db.$transaction(async (tx) => {
-    const changed = await tx.property.updateMany({
-      where: { id: propertyId, verificationStatus: "approved" },
-      data: {
-        verificationStatus: "hidden",
-        verificationNote: note.trim(),
-        verifiedById: adminId,
-        verifiedAt: new Date(),
-      },
-    });
-    if (changed.count !== 1) {
-      throw new AppError(ERROR_CODES.CONFLICT, "Status listing berubah. Muat ulang halaman.", { status: 409 });
-    }
-    await tx.verificationLog.create({
-      data: { propertyId, adminId, decision: "hidden", note: note.trim() },
-    });
-    const notification = await tx.notification.create({
-      data: {
-        userId: property.ownerId,
-        type: NOTIFICATION_TYPES.PROPERTY_REJECTED,
-        title: "Listing disembunyikan oleh admin",
-        body: `${property.title} disembunyikan: ${note.trim()}`,
-        url: `/dashboard/penjual/properti`,
-        dedupeKey: `property:${propertyId}:hidden:${Date.now()}`,
-      },
-      select: { id: true },
-    });
-    return notification.id;
-  });
-  await enqueueAll([notificationId]);
-  logger.info({ event: "property.hidden", propertyId, adminId }, "Listing dimoderasi");
-  return { propertyId, verificationStatus: "hidden" };
-}
-
 /** Rekap admin dari database, bukan angka hard-coded (FR-42, FR-43). */
 export async function getAdminRecap() {
   const db = getDb();

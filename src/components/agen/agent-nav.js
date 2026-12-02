@@ -1,11 +1,12 @@
 import {
   IconBuilding,
-  IconFunnel,
+  IconChart,
+  IconCheckSquare,
   IconHelp,
   IconHome,
   IconInbox,
   IconMap,
-  IconPlug,
+  IconMessage,
   IconSettings,
   IconSliders,
 } from "@/components/dashboard/icons";
@@ -34,16 +35,41 @@ export const AGENT_NAV_GROUPS = [
   {
     title: "Intelligence & GIS",
     items: [
-      { label: "Corong Konversi", href: null, status: NAV_STATUS.outOfScope, icon: IconFunnel },
-      { label: "Masterplan GIS", href: null, status: NAV_STATUS.outOfScope, icon: IconMap },
+      {
+        label: "Analitik Penjualan",
+        href: "/dashboard/penjual/analitik",
+        status: NAV_STATUS.ready,
+        icon: IconChart,
+      },
+      {
+        label: "Kinerja Agen",
+        href: "/dashboard/penjual/kinerja",
+        status: NAV_STATUS.ready,
+        icon: IconBadge,
+      },
+      {
+        label: "Masterplan GIS",
+        href: "/dashboard/penjual/masterplan",
+        status: NAV_STATUS.ready,
+        icon: IconMap,
+      },
     ],
   },
   {
     title: "Pengaturan Sistem",
     items: [
-      { label: "Integrasi Layanan", href: null, status: NAV_STATUS.outOfScope, icon: IconPlug },
-      { label: "Pengaturan", href: "/dashboard/penjual/pengaturan", status: NAV_STATUS.ready, icon: IconSliders },
-      { label: "Pusat Bantuan", href: "/dashboard/penjual/bantuan", status: NAV_STATUS.ready, icon: IconHelp },
+      {
+        label: "Pengaturan",
+        href: "/dashboard/penjual/pengaturan",
+        status: NAV_STATUS.ready,
+        icon: IconSliders,
+      },
+      {
+        label: "Pusat Bantuan",
+        href: "/dashboard/penjual/bantuan",
+        status: NAV_STATUS.ready,
+        icon: IconHelp,
+      },
     ],
   },
 ];

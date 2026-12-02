@@ -109,10 +109,6 @@ export const contactMessageUpdateSchema = z.object({
   adminNote: z.string().trim().max(1000).optional().default(""),
 });
 
-export const moderationSchema = z.object({
-  note: z.string().trim().min(5, { error: "Alasan moderasi wajib diisi minimal 5 karakter" }).max(500),
-});
-
 export const verificationSchema = z
   .object({
     decision: z.enum(["approved", "rejected"], { error: "Keputusan tidak dikenal" }),
