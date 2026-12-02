@@ -108,6 +108,35 @@ export function jakartaDayKey(value) {
   }).format(date);
 }
 
+/**
+ * Pecah sebuah tanggal menjadi nilai untuk `<input type="date">` dan
+ * `<input type="time">` menurut zona waktu Jakarta.
+ *
+ * Nilai kosong atau tidak valid menghasilkan `{ date: "", time: "09:00" }`
+ * supaya formulir tetap bisa dikirim dengan jam default.
+ */
+export function jakartaInputParts(value) {
+  const date = toDate(value);
+  if (!date) return { date: "", time: "09:00" };
+
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const pick = (type) => parts.find((part) => part.type === type)?.value ?? "";
+  return {
+    date: `${pick("year")}-${pick("month")}-${pick("day")}`,
+    // formatToParts kadang mengembalikan "24" untuk tengah malam.
+    time: `${pick("hour") === "24" ? "00" : pick("hour")}:${pick("minute")}`,
+  };
+}
+
 /** Inisial dua huruf untuk avatar nama. */
 export function initialsOf(name) {
   const parts = String(name ?? "")

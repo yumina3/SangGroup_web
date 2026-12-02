@@ -16,7 +16,11 @@ import {
   waMessage,
   waNumber,
 } from "@/lib/dashboard/inquiry-rules";
-import { formatRupiah, formatDateTime } from "@/lib/dashboard/format";
+import {
+  formatRupiah,
+  formatDateTime,
+  jakartaInputParts,
+} from "@/lib/dashboard/format";
 import { INQUIRY_STATUS, INQUIRY_TYPE, labelOf } from "@/lib/dashboard/status-labels";
 
 const ASSIGNMENT_SOURCE_LABEL = {
