@@ -247,23 +247,23 @@ export async function createInquiry(buyerId, input) {
     });
   }
 
-  const preferredAt = input.preferredAt ? new Date(input.preferredAt) : null;
+  const preferredAt = input.proposedVisitAt ? new Date(input.proposedVisitAt) : null;
   if (input.inquiryType === "kunjungan" && !preferredAt) {
     throw new AppError(ERROR_CODES.VALIDATION, "Jadwal kunjungan wajib diisi.", {
       status: 422,
-      fieldErrors: { preferredAt: "Pilih tanggal kunjungan yang diusulkan" },
+      fieldErrors: { proposedVisitAt: "Pilih tanggal kunjungan yang diusulkan" },
     });
   }
   if (preferredAt && Number.isNaN(preferredAt.getTime())) {
     throw new AppError(ERROR_CODES.VALIDATION, "Jadwal usulan tidak valid.", {
       status: 422,
-      fieldErrors: { preferredAt: "Jadwal usulan tidak valid" },
+      fieldErrors: { proposedVisitAt: "Jadwal usulan tidak valid" },
     });
   }
   if (preferredAt && preferredAt.getTime() < Date.now()) {
     throw new AppError(ERROR_CODES.VALIDATION, "Jadwal usulan tidak boleh di masa lalu.", {
       status: 422,
-      fieldErrors: { preferredAt: "Pilih tanggal kunjungan yang akan datang" },
+      fieldErrors: { proposedVisitAt: "Pilih tanggal kunjungan yang akan datang" },
     });
   }
 

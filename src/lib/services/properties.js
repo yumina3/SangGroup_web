@@ -60,6 +60,26 @@ export function serializeImage(image) {
   };
 }
 
+/**
+ * Prisma mengembalikan kolom `Decimal` sebagai objek Decimal, yang tidak bisa
+ * dioper dari Server Component ke Client Component. Ubah ke `number`; `null`
+ * tetap `null` agar properti tanpa koordinat tidak tampil sebagai 0.
+ */
+function decimalToNumber(value) {
+  if (value === null || value === undefined) return null;
+  return Number(value);
+}
+
+/** Proyek ikut membawa koordinat `Decimal`, jadi dinormalkan juga. */
+function serializeProject(project) {
+  if (!project) return null;
+  return {
+    ...project,
+    latitude: decimalToNumber(project.latitude),
+    longitude: decimalToNumber(project.longitude),
+  };
+}
+
 /** Bentuk data publik: tanpa kontak agen (NF-14). */
 export function serializePublicProperty(property) {
   const images = property.images ?? [];
@@ -78,11 +98,11 @@ export function serializePublicProperty(property) {
     floors: property.floors,
     city: property.city,
     address: property.address,
-    latitude: property.latitude === null ? null : Number(property.latitude),
-    longitude: property.longitude === null ? null : Number(property.longitude),
+    latitude: decimalToNumber(property.latitude),
+    longitude: decimalToNumber(property.longitude),
     businessStatus: property.businessStatus,
     verificationStatus: property.verificationStatus,
-    project: property.project,
+    project: serializeProject(property.project),
     category: property.category,
     primaryImageUrl: primary ? publicImageUrl(primary.storagePath) : null,
     images: images.map(serializeImage),
@@ -216,16 +236,17 @@ export async function listPublicProperties({
       : {}),
   };
 
-  const [total, rows] = await db.$transaction([
-    db.property.count({ where }),
-    db.property.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: CARD_INCLUDE,
-    }),
-  ]);
+  // Berurutan, bukan `$transaction([...])`: statement transaksi dikirim lewat
+  // satu koneksi tanpa await sehingga memicu DeprecationWarning `client.query()`
+  // di pg. Hitungan dan daftar tidak perlu atomik.
+  const total = await db.property.count({ where });
+  const rows = await db.property.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    include: CARD_INCLUDE,
+  });
 
   return {
     items: rows.map(serializePublicProperty),
@@ -268,16 +289,15 @@ export async function listAgentProperties(
       : {}),
   };
 
-  const [total, rows] = await db.$transaction([
-    db.property.count({ where }),
-    db.property.findMany({
-      where,
-      orderBy: { updatedAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: { ...CARD_INCLUDE, owner: { select: { id: true, fullName: true } } },
-    }),
-  ]);
+  // Berurutan, bukan `$transaction([...])` — lihat catatan di listPublicProperties.
+  const total = await db.property.count({ where });
+  const rows = await db.property.findMany({
+    where,
+    orderBy: { updatedAt: "desc" },
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    include: { ...CARD_INCLUDE, owner: { select: { id: true, fullName: true } } },
+  });
 
   return {
     items: rows.map(serializeAgentProperty),
@@ -595,7 +615,7 @@ export async function getAdminPropertyDetail(propertyId) {
   if (!property) return null;
   return {
     ...legacyProperty(property),
-    project: property.project,
+    project: serializeProject(property.project),
     category: property.category?.name ?? "—",
     categoryInfo: property.category,
     owner: property.owner,
@@ -635,19 +655,18 @@ export async function listAdminProperties({
     ...(businessStatus ? { businessStatus } : {}),
   };
 
-  const [total, rows] = await db.$transaction([
-    db.property.count({ where }),
-    db.property.findMany({
-      where,
-      orderBy: { updatedAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: {
-        ...CARD_INCLUDE,
-        owner: { select: { id: true, fullName: true } },
-      },
-    }),
-  ]);
+  // Berurutan, bukan `$transaction([...])` — lihat catatan di listPublicProperties.
+  const total = await db.property.count({ where });
+  const rows = await db.property.findMany({
+    where,
+    orderBy: { updatedAt: "desc" },
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    include: {
+      ...CARD_INCLUDE,
+      owner: { select: { id: true, fullName: true } },
+    },
+  });
 
   return {
     items: rows.map(serializeAgentProperty),
@@ -755,14 +774,40 @@ export async function verifyProperty(adminId, propertyId, { decision, note }) {
 
 }
 
+/**
+ * Jalankan tugas async dengan konkurensi terbatas.
+ *
+ * Pool `pg` hanya 10 koneksi. Menjalankan lebih banyak query sekaligus membuat
+ * Prisma adapter memakai koneksi yang sedang sibuk, sehingga pg mencatat
+ * `DeprecationWarning: Calling client.query() when the client is already
+ * executing a query`. Urutan hasil dipertahankan.
+ */
+async function mapLimit(tasks, limit) {
+  const results = new Array(tasks.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < tasks.length) {
+      const index = next;
+      next += 1;
+      results[index] = await tasks[index]();
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, tasks.length) }, worker),
+  );
+  return results;
+}
+
+/** Batas query paralel: di bawah jumlah koneksi pool agar aman. */
+const RECAP_QUERY_CONCURRENCY = 4;
+
 /** Rekap admin dari database, bukan angka hard-coded (FR-42, FR-43). */
 export async function getAdminRecap() {
   const db = getDb();
 
-  // Sengaja independen, bukan `$transaction([...])`. Di Prisma 7 adapter `pg`,
-  // statement transaksi dikirim lewat satu koneksi tanpa await sehingga query
-  // ke-11 memicu DeprecationWarning `client.query()` di pg (pool default 10
-  // koneksi). query ini hanya hitungan; membacanya tidak perlu atomik.
+  // Sengaja independen, bukan `$transaction([...])`: statement transaksi dikirim
+  // lewat satu koneksi tanpa await sehingga memicu DeprecationWarning pg.
+  // Query hitungan ini tidak perlu atomik, cukup dibatasi konkurensi-nya.
   const [
     totalProperties,
     byVerification,
@@ -773,20 +818,24 @@ export async function getAdminRecap() {
     usersByRole,
     totalFavorites,
     projects,
-  ] = await Promise.all([
-    db.property.count(),
-    db.property.groupBy({ by: ["verificationStatus"], _count: { _all: true } }),
-    db.property.groupBy({ by: ["businessStatus"], _count: { _all: true } }),
-    db.property.groupBy({ by: ["projectId"], _count: { _all: true } }),
-    db.propertyInquiry.groupBy({ by: ["status"], _count: { _all: true } }),
-    db.propertyInquiry.count(),
-    db.profile.groupBy({ by: ["role"], _count: { _all: true } }),
-    db.favorite.count(),
-    db.project.findMany({
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, slug: true },
-    }),
-  ]);
+  ] = await mapLimit(
+    [
+      () => db.property.count(),
+      () => db.property.groupBy({ by: ["verificationStatus"], _count: { _all: true } }),
+      () => db.property.groupBy({ by: ["businessStatus"], _count: { _all: true } }),
+      () => db.property.groupBy({ by: ["projectId"], _count: { _all: true } }),
+      () => db.propertyInquiry.groupBy({ by: ["status"], _count: { _all: true } }),
+      () => db.propertyInquiry.count(),
+      () => db.profile.groupBy({ by: ["role"], _count: { _all: true } }),
+      () => db.favorite.count(),
+      () =>
+        db.project.findMany({
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, slug: true },
+        }),
+    ],
+    RECAP_QUERY_CONCURRENCY,
+  );
 
   const projectName = new Map(projects.map((project) => [project.id, project.name]));
 

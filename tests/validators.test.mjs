@@ -85,7 +85,7 @@ test("pengajuan kunjungan wajib membawa jadwal usulan", () => {
     inquiryType: "kunjungan",
   });
   assert.equal(result.success, false);
-  assert.equal(result.error.issues[0]?.path[0], "preferredAt");
+  assert.equal(result.error.issues[0]?.path[0], "proposedVisitAt");
 
   // Minat beli tetap boleh tanpa jadwal.
   assert.equal(
@@ -126,11 +126,14 @@ test("penyembunyian listing wajib alasan, pemulihan boleh tanpa alasan", () => {
 });
 
 test("jadwal pengajuan memakai ISO 8601 dengan offset zona", () => {
+  // Tanggal dinamis: tanggal tetap akan kedaluwarsa dan membuat tes gagal
+  // walau validasi benar.
+  const besok = new Date(Date.now() + 86_400_000).toISOString();
   assert.equal(
     inquiryCreateSchema.safeParse({
       propertyId: "11111111-1111-4111-8111-111111111111",
       inquiryType: "kunjungan",
-      preferredAt: "2026-12-05T09:00:00+07:00",
+      proposedVisitAt: besok,
     }).success,
     true,
   );
@@ -138,14 +141,15 @@ test("jadwal pengajuan memakai ISO 8601 dengan offset zona", () => {
     inquiryCreateSchema.safeParse({
       propertyId: "11111111-1111-4111-8111-111111111111",
       inquiryType: "kunjungan",
-      preferredAt: "5 Desember 2026",
+      proposedVisitAt: "5 Desember 2026",
     }).success,
     false,
   );
   assert.equal(
     inquiryStatusSchema.safeParse({
       status: "kunjungan_dijadwalkan",
-      scheduledAt: "2026-12-05T09:00:00+07:00",
+      note: "Pembeli sudah dikonfirmasi via telepon.",
+      scheduledAt: besok,
     }).success,
     true,
   );
