@@ -12,7 +12,7 @@ datasource db {
 
 enum UserRole {
   buyer
-  agent
+  seller
   admin
 }
 
@@ -236,6 +236,7 @@ model PropertyInquiry {
   proposedVisitAt DateTime? @map("proposed_visit_at") @db.Timestamptz(3)
   /// Jadwal yang sudah dikonfirmasi agen saat menandai kunjungan dijadwalkan.
   scheduledAt DateTime?     @map("scheduled_at") @db.Timestamptz(3)
+  /// Tawaran harga untuk pengajuan `minat_beli` (dari origin/main).
   offerPrice  BigInt?       @map("offer_price")
   status      InquiryStatus @default(menunggu)
   /// Agen yang ditugaskan menangani pengajuan ini (round-robin / reassign admin).

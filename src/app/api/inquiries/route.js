@@ -10,11 +10,11 @@ import { AppError, ERROR_CODES } from "@/lib/errors";
  * admin melihat rekap (FR-28, FR-29, FR-35, FR-42).
  */
 export const GET = withRoute(async (request) => {
-  const user = await requireApiUser(["buyer", "agent", "admin"]);
+  const user = await requireApiUser(["buyer", "seller", "admin"]);
   const { searchParams } = request.nextUrl;
   const { page, pageSize } = readPagination(searchParams, { defaultSize: 20 });
 
-  if (user.role === "agent") {
+  if (user.role === "seller") {
     return ok(
       await listAgentInquiries(user.id, {
         page,

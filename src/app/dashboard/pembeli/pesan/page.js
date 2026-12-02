@@ -23,7 +23,7 @@ export const instant = false;
 function associatedAgent(inquiry) {
   const update = [...inquiry.history]
     .reverse()
-    .find((item) => item.actorRole === "agent" && item.actorName);
+    .find((item) => item.actorRole === "seller" && item.actorName);
 
   return update
     ? { name: update.actorName, since: update.createdAt }

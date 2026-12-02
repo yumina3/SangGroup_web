@@ -20,3 +20,7 @@ coverage/
 
 # folder dokumentasi lokal (tidak di-push)
 /docs/
+
+# dari origin/main
+*.log
+src/generated/prisma/
