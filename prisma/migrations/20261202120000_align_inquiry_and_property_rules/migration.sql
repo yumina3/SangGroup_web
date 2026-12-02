@@ -1,5 +1,23 @@
--- Samakan role penjual dengan SRS (SELLER), lalu selaraskan integritas data.
-ALTER TYPE public."UserRole" RENAME VALUE 'agent' TO 'seller';
+-- Selaraskan integritas data dengan PRD/SRS (properti, pengajuan, pesan kontak).
+--
+-- Catatan role: skema aplikasi & database memakai nilai 'agent' (lihat
+-- migrasi 20261203090000_restore_business_rls dan perbaikan role). Rename
+-- 'agent' -> 'seller' lama sengaja dibatalkan karena bertentangan dengan data
+-- Supabase. Blok di bawah membuat langkah ini idempoten: hanya berjalan bila
+-- database lama masih memakai label 'agent' DAN belum punya 'seller', sehingga
+-- migration ulang dari nol (fresh) tidak mengubah apa pun.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+    WHERE t.typname = 'UserRole' AND e.enumlabel = 'agent'
+  ) AND NOT EXISTS (
+    SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+    WHERE t.typname = 'UserRole' AND e.enumlabel = 'seller'
+  ) THEN
+    ALTER TYPE public."UserRole" RENAME VALUE 'agent' TO 'seller';
+  END IF;
+END $$;
 
 -- Selaraskan integritas data dengan PRD/SRS: harga positif, pengajuan spesifik tipe,
 -- jadwal kunjungan, dan tawaran harga minat beli.
