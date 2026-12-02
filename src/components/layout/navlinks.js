@@ -31,12 +31,21 @@ export const ROLE_NAV = {
     { label: "Settings", href: "/agen/pengaturan", ready: false },
   ],
   admin: [
+<<<<<<< Updated upstream
     { label: "Dashboard", href: "/admin", ready: false },
     { label: "Verification", href: "/admin/verifikasi", ready: false },
     { label: "Users", href: "/admin/pengguna", ready: false },
     { label: "Categories", href: "/admin/kategori", ready: false },
     { label: "Recap", href: "/admin/rekap", ready: false },
     { label: "Settings", href: "/admin/pengaturan", ready: false },
+=======
+    { label: "Dashboard", href: "/dashboard/admin", ready: false },
+    { label: "Verification", href: "/dashboard/admin/verifikasi", ready: false },
+    { label: "Users", href: "/dashboard/admin/pengguna", ready: false },
+    { label: "Categories", href: "/dashboard/admin/kategori", ready: false },
+    { label: "Recap", href: "/dashboard/admin/rekap", ready: true },
+    { label: "Settings", href: "/dashboard/admin/pengaturan", ready: false },
+>>>>>>> Stashed changes
   ],
 };
 

@@ -7,16 +7,23 @@ import { BERITA_FILTERS, BERITA_ITEMS } from "@/lib/site/berita";
 /**
  * Section 2 halaman Berita: grid berita dengan filter kategori.
  *
- * Filter disimpan di state lokal. Saat data asli tersedia, filter sebaiknya
- * dipindah ke query string agar bisa dibagikan (PRD FR-PUB-04).
+ * Daftar artikel dikirim server (database) sebagai prop. Filter tetap disimpan
+ * di state lokal dan mencocokkan nama kategori maupun nama proyek agar chip
+ * "Sang Dipa", "Sang Wira", dan "Sang Naya" tetap bekerja (PRD FR-PUB-04).
  */
-export default function BeritaList() {
+export default function BeritaList({ items = BERITA_ITEMS }) {
   const [active, setActive] = useState(BERITA_FILTERS[0]);
 
-  const items =
+  const filtered =
     active === BERITA_FILTERS[0]
-      ? BERITA_ITEMS
-      : BERITA_ITEMS.filter((item) => item.category === active);
+      ? items
+      : items.filter((item) => {
+          const project = item.projectName?.toLowerCase() ?? "";
+          return (
+            item.category === active ||
+            project.includes(active.toLowerCase())
+          );
+        });
 
   return (
     <section className="w-full bg-[#f5f5f2] px-6 py-20 lg:px-16">
@@ -51,7 +58,7 @@ export default function BeritaList() {
           })}
         </div>
 
-        {items.length === 0 ? (
+        {filtered.length === 0 ? (
           <div className="mt-10 rounded-xl border border-gray-200 bg-white px-6 py-14 text-center">
             <p className="font-sans text-[13px] text-gray-500">
               Belum ada berita pada kategori ini.
@@ -66,7 +73,7 @@ export default function BeritaList() {
           </div>
         ) : (
           <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((item) => (
+            {filtered.map((item) => (
               <li key={item.id}>
                 <article className="flex h-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

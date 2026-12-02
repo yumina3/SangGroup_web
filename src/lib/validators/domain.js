@@ -66,6 +66,9 @@ const propertyFields = {
   buildingArea: wholeNumber("Luas bangunan", 1, 1_000_000),
   bedrooms: wholeNumber("Kamar tidur", 0, 20).default(0),
   bathrooms: wholeNumber("Kamar mandi", 0, 20).default(0),
+  unit: text("Nomor unit", 1, 30),
+  floors: wholeNumber("Jumlah lantai", 1, 5),
+  city: text("Kota / kabupaten", 2, 80),
   address: text("Alamat", 5, 250),
   latitude: coordinate("Latitude", -90, 90),
   longitude: coordinate("Longitude", -180, 180),
@@ -154,6 +157,120 @@ export const categorySchema = z.object({
 });
 
 export const categoryUpdateSchema = categorySchema.partial();
+
+// --- Hero beranda -------------------------------------------------------
+
+const heroSlideFields = {
+  imagePath: z
+    .string()
+    .trim()
+    .min(3, { error: "Gambar slide wajib diisi" })
+    .max(1000, { error: "URL atau path gambar maksimal 1000 karakter" }),
+  imageAlt: z
+    .string()
+    .trim()
+    .max(200, { error: "Teks alternatif maksimal 200 karakter" })
+    .optional(),
+  sortOrder: wholeNumber("Urutan slide", 0, 999).optional(),
+  isActive: z.boolean().optional(),
+};
+
+export const heroSlideSchema = z.object(heroSlideFields);
+
+export const heroSlideUpdateSchema = z.object(heroSlideFields).partial();
+
+// --- Fasilitas ----------------------------------------------------------
+
+export const FACILITY_KINDS = ["facility", "sport"];
+export const FACILITY_TONES = ["cream", "dark"];
+
+const facilityItemFields = {
+  kind: z.enum(FACILITY_KINDS, { error: "Jenis konten fasilitas tidak dikenal" }),
+  slug: slugField.optional(),
+  category: z
+    .string()
+    .trim()
+    .max(80, { error: "Kategori maksimal 80 karakter" })
+    .optional(),
+  title: text("Judul fasilitas", 2, 160),
+  body: text("Deskripsi fasilitas", 5, 5000),
+  badge: z
+    .string()
+    .trim()
+    .max(80, { error: "Badge/tag maksimal 80 karakter" })
+    .optional(),
+  imagePath: z
+    .string()
+    .trim()
+    .min(3, { error: "Gambar fasilitas wajib diisi" })
+    .max(1000, { error: "URL atau path gambar maksimal 1000 karakter" }),
+  imageAlt: z
+    .string()
+    .trim()
+    .max(200, { error: "Teks alternatif maksimal 200 karakter" })
+    .optional(),
+  tone: z.enum(FACILITY_TONES, { error: "Warna section tidak dikenal" }).optional(),
+  sortOrder: wholeNumber("Urutan fasilitas", 0, 999).optional(),
+  isActive: z.boolean().optional(),
+};
+
+export const facilityItemSchema = z.object(facilityItemFields);
+
+export const facilityItemUpdateSchema = z.object(facilityItemFields).partial();
+
+// --- Berita -------------------------------------------------------------
+
+const publishedDate = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Tanggal terbit harus berformat YYYY-MM-DD" });
+
+const newsFields = {
+  title: text("Judul berita", 3, 200),
+  slug: slugField.optional(),
+  excerpt: z
+    .string()
+    .trim()
+    .max(600, { error: "Ringkasan maksimal 600 karakter" })
+    .default(""),
+  content: z
+    .string()
+    .trim()
+    .max(20000, { error: "Isi berita maksimal 20000 karakter" })
+    .default(""),
+  categoryId: z.string().uuid({ error: "Pilih kategori berita" }),
+  projectId: z
+    .union([z.string().uuid({ error: "Proyek tidak valid" }), z.literal(""), z.null()])
+    .optional(),
+  coverImagePath: z
+    .string()
+    .trim()
+    .max(1000, { error: "URL atau path gambar maksimal 1000 karakter" })
+    .default(""),
+  imageAlt: z
+    .string()
+    .trim()
+    .max(200, { error: "Teks alternatif maksimal 200 karakter" })
+    .default(""),
+  readingMinutes: wholeNumber("Estimasi waktu baca", 1, 60).default(3),
+  isPublished: z.boolean().optional(),
+  isFeatured: z.boolean().optional(),
+  isHomepageFeatured: z.boolean().optional(),
+  publishedAt: publishedDate.optional(),
+};
+
+export const newsPostSchema = z.object(newsFields);
+
+export const newsPostUpdateSchema = z.object(newsFields).partial();
+
+export const newsCategorySchema = z.object({
+  name: text("Nama kategori berita", 2, 80),
+  slug: slugField.optional(),
+  isActive: z.boolean().optional(),
+  sortOrder: wholeNumber("Urutan kategori", 0, 999).optional(),
+});
+
+export const newsCategoryUpdateSchema = newsCategorySchema.partial();
 
 // --- Pengguna -----------------------------------------------------------
 

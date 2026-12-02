@@ -68,6 +68,7 @@ model Profile {
   inquiryUpdates    InquiryUpdate[]   @relation("InquiryActor")
   pushSubscriptions PushSubscription[]
   notifications     Notification[]
+  newsPosts         NewsPost[]         @relation("NewsAuthor")
 
   @@map("profiles")
 }
@@ -88,6 +89,7 @@ model Project {
 
   properties Property[]
   sitePlans  SitePlan[]
+  newsPosts  NewsPost[]
 
   @@index([isActive])
   @@map("projects")
@@ -122,6 +124,9 @@ model Property {
   buildingArea       Int                @map("building_area")
   bedrooms           Int                @default(0)
   bathrooms          Int                @default(0)
+  unit               String             @default("")
+  floors             Int                @default(1)
+  city               String             @default("")
   address            String
   /// Boleh null: listing tanpa koordinat tidak menghasilkan marker.
   latitude           Decimal?           @db.Decimal(9, 6)
@@ -275,4 +280,94 @@ model Notification {
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@map("notifications")
+}
+
+// --- Berita & konten publik ---------------------------------------------
+
+/// Slide latar hero beranda. Berkas gambar boleh URL eksternal atau path
+/// Supabase Storage; hero publik merotasi slide aktif sesuai `sortOrder`.
+model HeroSlide {
+  id        String   @id @default(uuid()) @db.Uuid
+  imagePath String   @unique @map("image_path")
+  imageAlt  String   @default("") @map("image_alt")
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([isActive, sortOrder])
+  @@map("hero_slides")
+}
+
+/// Butir halaman fasilitas. Satu tabel menampung dua jenis konten:
+/// - `facility`: delapan blok fasilitas berselang-seling (tone cream/dark).
+/// - `sport`: empat kartu klub olahraga pada section hijau.
+model FacilityItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  kind      String   @default("facility")
+  slug      String   @unique
+  category  String   @default("")
+  title     String
+  body      String
+  badge     String   @default("")
+  imagePath String   @map("image_path")
+  imageAlt  String   @default("") @map("image_alt")
+  tone      String   @default("cream")
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([kind, isActive, sortOrder])
+  @@map("facility_items")
+}
+
+/// Kategori berita. Nama kategori proyek dipakai sebagai chip filter publik.
+model NewsCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  posts NewsPost[]
+
+  @@index([isActive, sortOrder])
+  @@map("news_categories")
+}
+
+/// Artikel berita. `projectId` menghubungkan artikel ke kawasan perumahan.
+model NewsPost {
+  id                 String   @id @default(uuid()) @db.Uuid
+  categoryId         String   @map("category_id") @db.Uuid
+  projectId          String?  @map("project_id") @db.Uuid
+  authorId           String?  @map("author_id") @db.Uuid
+  slug               String   @unique
+  title              String
+  excerpt            String   @default("")
+  content            String   @default("")
+  coverImagePath     String   @default("") @map("cover_image_path")
+  imageAlt           String   @default("") @map("image_alt")
+  readingMinutes     Int      @default(3) @map("reading_minutes")
+  isPublished        Boolean  @default(true) @map("is_published")
+  /// Artikel utama pada halaman /berita.
+  isFeatured         Boolean  @default(false) @map("is_featured")
+  /// Ikut tampil pada kartu berita di beranda.
+  isHomepageFeatured Boolean  @default(false) @map("is_homepage_featured")
+  publishedAt        DateTime @default(now()) @map("published_at") @db.Timestamptz(3)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category NewsCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  project  Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  author   Profile?     @relation("NewsAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, publishedAt])
+  @@index([categoryId, isPublished])
+  @@index([projectId])
+  @@index([isFeatured, isPublished])
+  @@index([isHomepageFeatured, isPublished])
+  @@map("news_posts")
 }

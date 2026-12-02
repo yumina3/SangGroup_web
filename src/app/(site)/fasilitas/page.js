@@ -1,3 +1,6 @@
+import { connection } from "next/server";
+
+import { listPublicFacilities } from "@/lib/services/facilities";
 import {
   FASILITAS_CTA,
   FASILITAS_HERO,
@@ -11,18 +14,32 @@ export const metadata = {
     "Ekosistem fasilitas kawasan SANG Group: danau alami, klub olahraga, keamanan 24 jam, dan ruang terbuka hijau 40% di perbukitan Semarang.",
 };
 
+/** Butir fasilitas dibaca dari database pada setiap request. */
+export const instant = false;
+
 /**
  * Halaman Fasilitas (/fasilitas).
  *
  * Sumber: docs/site/fasilitas_sang_group_semarang/code.html — 11 section:
  * hero, 8 fasilitas berselang-seling, klub olahraga, dan CTA.
  *
+ * Butir fasilitas dan kartu olahraga dibaca dari tabel `facility_items`.
+ * Bila database belum dikonfigurasi/kosong, konten statis lama dipakai agar
+ * tampilan tidak berubah.
+ *
  * Navbar dan footer dipasang oleh layout grup (site), bukan di sini.
  */
-export default function FasilitasPage() {
+export default async function FasilitasPage() {
+  // Konten dikelola admin, jadi render per request agar perubahan langsung tampil.
+  await connection();
+
+  const result = await listPublicFacilities();
+  const facilities = result.ok ? result.facilities : FASILITAS_ITEMS;
+  const sports = result.ok ? result.sports : OLAHRAGA.items;
+
   // Klub olahraga disisipkan setelah fasilitas ketiga (seperti code.html).
-  const beforeSports = FASILITAS_ITEMS.slice(0, 2);
-  const afterSports = FASILITAS_ITEMS.slice(2);
+  const beforeSports = facilities.slice(0, 2);
+  const afterSports = facilities.slice(2);
 
   return (
     <>
@@ -60,48 +77,50 @@ export default function FasilitasPage() {
       ))}
 
       {/* ============ KLUB OLAHRAGA ============ */}
-      <section className="w-full bg-[#0d3b2e] px-6 py-24 lg:px-16">
-        <div className="mx-auto max-w-7xl">
-          <div className="max-w-2xl">
-            <span className="block font-sans text-[10px] font-bold uppercase tracking-[0.24em] text-[#c5a869]">
-              {OLAHRAGA.eyebrow}
-            </span>
-            <h2 className="mt-3 font-sans text-3xl font-bold leading-tight tracking-tight text-white md:text-4xl">
-              {OLAHRAGA.title}
-            </h2>
-            <p className="mt-4 font-sans text-sm leading-relaxed text-white/60">
-              {OLAHRAGA.body}
-            </p>
-          </div>
+      {sports.length > 0 ? (
+        <section className="w-full bg-[#0d3b2e] px-6 py-24 lg:px-16">
+          <div className="mx-auto max-w-7xl">
+            <div className="max-w-2xl">
+              <span className="block font-sans text-[10px] font-bold uppercase tracking-[0.24em] text-[#c5a869]">
+                {OLAHRAGA.eyebrow}
+              </span>
+              <h2 className="mt-3 font-sans text-3xl font-bold leading-tight tracking-tight text-white md:text-4xl">
+                {OLAHRAGA.title}
+              </h2>
+              <p className="mt-4 font-sans text-sm leading-relaxed text-white/60">
+                {OLAHRAGA.body}
+              </p>
+            </div>
 
-          <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {OLAHRAGA.items.map((sport) => (
-              <li key={sport.id}>
-                <article className="flex h-full flex-col overflow-hidden rounded-xl bg-[#134e3f] transition-transform duration-200 hover:-translate-y-1">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={sport.image}
-                    alt={sport.alt}
-                    className="h-[160px] w-full object-cover"
-                    loading="lazy"
-                  />
-                  <div className="flex flex-1 flex-col p-5">
-                    <span className="font-sans text-[9px] font-bold uppercase tracking-[0.14em] text-[#e6c875]">
-                      {sport.tag}
-                    </span>
-                    <h3 className="mt-2 font-sans text-[15px] font-bold leading-snug text-white">
-                      {sport.title}
-                    </h3>
-                    <p className="mt-2 font-sans text-[11.5px] leading-relaxed text-white/60">
-                      {sport.body}
-                    </p>
-                  </div>
-                </article>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+            <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {sports.map((sport) => (
+                <li key={sport.id}>
+                  <article className="flex h-full flex-col overflow-hidden rounded-xl bg-[#134e3f] transition-transform duration-200 hover:-translate-y-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={sport.image}
+                      alt={sport.alt}
+                      className="h-[160px] w-full object-cover"
+                      loading="lazy"
+                    />
+                    <div className="flex flex-1 flex-col p-5">
+                      <span className="font-sans text-[9px] font-bold uppercase tracking-[0.14em] text-[#e6c875]">
+                        {sport.tag}
+                      </span>
+                      <h3 className="mt-2 font-sans text-[15px] font-bold leading-snug text-white">
+                        {sport.title}
+                      </h3>
+                      <p className="mt-2 font-sans text-[11.5px] leading-relaxed text-white/60">
+                        {sport.body}
+                      </p>
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       {/* ============ FASILITAS SISANYA ============ */}
       {afterSports.map((item) => (
@@ -149,7 +168,7 @@ function FacilityBlock({ item, reversed }) {
 
   return (
     <section
-      id={item.id}
+      id={item.slug || item.id}
       className={`w-full px-6 py-24 lg:px-16 ${
         dark ? "bg-[#0d3b2e]" : "bg-[#f8f6f0]"
       }`}

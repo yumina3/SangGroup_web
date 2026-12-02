@@ -12,7 +12,7 @@ import { getSupabaseAdmin, isServiceRoleConfigured } from "@/lib/supabase/admin"
  * `storage_path`, bukan isi berkas/Base64.
  */
 
-export const IMAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || "property-images";
+export const IMAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || "property_images";
 export const MAX_IMAGES_PER_PROPERTY = 8;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -27,9 +27,17 @@ export function isStorageConfigured() {
   return isServiceRoleConfigured();
 }
 
-/** URL publik untuk foto katalog. */
+/**
+ * URL publik untuk foto katalog.
+ *
+ * Kolom gambar menyimpan `storage_path`, tetapi konten contoh boleh memakai
+ * URL eksternal (mis. Unsplash) agar tidak bergantung pada isi bucket. URL
+ * absolut dikembalikan apa adanya; path lain dipetakan ke Supabase Storage.
+ */
 export function publicImageUrl(storagePath) {
-  if (!storagePath || !isStorageConfigured()) return null;
+  if (!storagePath) return null;
+  if (/^https?:\/\//i.test(storagePath)) return storagePath;
+  if (!isStorageConfigured()) return null;
   const { data } = getSupabaseAdmin().storage.from(IMAGE_BUCKET).getPublicUrl(storagePath);
   return data.publicUrl;
 }

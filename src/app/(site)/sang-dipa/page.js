@@ -1,9 +1,16 @@
+<<<<<<< Updated upstream
 import { AMBIENCE, DIPA_HERO, GALERI, SPESIFIKASI } from "@/lib/site/sang-dipa";
+=======
+import ProjectDetail from "@/components/site/ProjectDetail";
+import { loadProjectPageData } from "@/lib/projects/page-data";
+import { getProjectPageContent } from "@/lib/site/projects";
+
+const content = getProjectPageContent("sang-dipa");
+>>>>>>> Stashed changes
 
 export const metadata = {
-  title: "Sang Dipa Residence",
-  description:
-    "Sang Dipa Residence di perbukitan Candisari: hunian tropis kontemporer dengan legalitas SHM, taman 40%, dan clubhouse eksklusif.",
+  title: content.meta.title,
+  description: content.meta.description,
 };
 
 /**
@@ -14,6 +21,7 @@ export const metadata = {
  *
  * Navbar dan footer dipasang oleh layout grup (site), bukan di sini.
  */
+<<<<<<< Updated upstream
 export default function SangDipaPage() {
   return (
     <>
@@ -319,5 +327,17 @@ export default function SangDipaPage() {
         </div>
       </section>
     </>
+=======
+export default async function SangDipaPage() {
+  const { properties, viewer, favoriteIds } = await loadProjectPageData();
+
+  return (
+    <ProjectDetail
+      content={content}
+      properties={properties}
+      viewer={viewer}
+      favoriteIds={[...favoriteIds]}
+    />
+>>>>>>> Stashed changes
   );
 }

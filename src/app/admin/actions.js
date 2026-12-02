@@ -6,13 +6,38 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { isAppError } from "@/lib/errors";
 import { createStaffUser, updateUser } from "@/lib/services/admin";
 import { createCategory, updateCategory } from "@/lib/services/categories";
+import {
+  createFacilityItem,
+  deleteFacilityItem,
+  updateFacilityItem,
+} from "@/lib/services/facilities";
+import {
+  createHeroSlide,
+  deleteHeroSlide,
+  updateHeroSlide,
+} from "@/lib/services/hero";
 import { updateInquiryStatus } from "@/lib/services/inquiries";
-import { createProject, updateProject } from "@/lib/services/projects";
+import {
+  createNewsCategory,
+  createNewsPost,
+  deleteNewsPost,
+  updateNewsCategory,
+  updateNewsPost,
+} from "@/lib/services/news";
+import { createProject, deleteProject, updateProject } from "@/lib/services/projects";
 import { verifyProperty } from "@/lib/services/properties";
 import {
   categorySchema,
   categoryUpdateSchema,
+  facilityItemSchema,
+  facilityItemUpdateSchema,
+  heroSlideSchema,
+  heroSlideUpdateSchema,
   inquiryStatusSchema,
+  newsCategorySchema,
+  newsCategoryUpdateSchema,
+  newsPostSchema,
+  newsPostUpdateSchema,
   projectSchema,
   projectUpdateSchema,
   staffCreateSchema,
@@ -84,6 +109,8 @@ export async function saveCategoryAction(input) {
       }
       await createCategory(parsed.data);
     }
+    revalidatePath("/dashboard/admin/kategori");
+    revalidatePath("/dashboard/admin");
     revalidatePath("/admin/kategori");
     revalidatePath("/admin");
     return { ok: true };
@@ -120,8 +147,36 @@ export async function saveProjectAction(input) {
       }
       await createProject(parsed.data);
     }
+    revalidatePath("/dashboard/admin/proyek");
+    revalidatePath("/dashboard/admin");
     revalidatePath("/admin/proyek");
     revalidatePath("/admin");
+    revalidatePath("/sang-dipa");
+    revalidatePath("/sang-wira");
+    revalidatePath("/sang-naya");
+    revalidatePath("/");
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, formError: error.message };
+    throw error;
+  }
+}
+
+/** Hapus proyek yang belum memiliki listing. */
+export async function deleteProjectAction(projectId) {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, formError: "Hanya admin." };
+
+  try {
+    await deleteProject(projectId);
+    revalidatePath("/dashboard/admin/proyek");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/admin/proyek");
+    revalidatePath("/admin");
+    revalidatePath("/sang-dipa");
+    revalidatePath("/sang-wira");
+    revalidatePath("/sang-naya");
+    revalidatePath("/");
     return { ok: true };
   } catch (error) {
     if (isAppError(error)) return { ok: false, formError: error.message };
@@ -141,6 +196,8 @@ export async function updateUserAction(userId, patch) {
 
   try {
     await updateUser(admin.id, userId, parsed.data);
+    revalidatePath("/dashboard/admin/pengguna");
+    revalidatePath("/dashboard/admin");
     revalidatePath("/admin/pengguna");
     revalidatePath("/admin");
     return { ok: true };
@@ -166,6 +223,8 @@ export async function createStaffAction(input) {
 
   try {
     const created = await createStaffUser(parsed.data);
+    revalidatePath("/dashboard/admin/pengguna");
+    revalidatePath("/dashboard/admin");
     revalidatePath("/admin/pengguna");
     return { ok: true, created };
   } catch (error) {
@@ -188,6 +247,207 @@ export async function updateInquiryStatusAction(inquiryId, input) {
     await updateInquiryStatus(user, inquiryId, parsed.data);
     revalidatePath("/admin/pengajuan");
     revalidatePath("/admin");
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, formError: error.message };
+    throw error;
+  }
+}
+
+/** Tambah/ubah slide latar hero beranda. */
+export async function saveHeroSlideAction(input) {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, formError: "Hanya admin." };
+
+  try {
+    if (input?.id) {
+      const parsed = heroSlideUpdateSchema.safeParse(input);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          formError: "Periksa isian slide hero.",
+          fieldErrors: toFieldErrors(parsed.error),
+        };
+      }
+      await updateHeroSlide(input.id, parsed.data);
+    } else {
+      const parsed = heroSlideSchema.safeParse(input);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          formError: "Periksa isian slide hero.",
+          fieldErrors: toFieldErrors(parsed.error),
+        };
+      }
+      await createHeroSlide(parsed.data);
+    }
+    revalidatePath("/dashboard/admin/hero");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/");
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, formError: error.message };
+    throw error;
+  }
+}
+
+/** Hapus slide latar hero beranda. */
+export async function deleteHeroSlideAction(slideId) {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, formError: "Hanya admin." };
+
+  try {
+    await deleteHeroSlide(slideId);
+    revalidatePath("/dashboard/admin/hero");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/");
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, formError: error.message };
+    throw error;
+  }
+}
+
+/** Tambah/ubah butir fasilitas atau kartu olahraga. */
+export async function saveFacilityItemAction(input) {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, formError: "Hanya admin." };
+
+  try {
+    if (input?.id) {
+      const parsed = facilityItemUpdateSchema.safeParse(input);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          formError: "Periksa isian fasilitas.",
+          fieldErrors: toFieldErrors(parsed.error),
+        };
+      }
+      await updateFacilityItem(input.id, parsed.data);
+    } else {
+      const parsed = facilityItemSchema.safeParse(input);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          formError: "Periksa isian fasilitas.",
+          fieldErrors: toFieldErrors(parsed.error),
+        };
+      }
+      await createFacilityItem(parsed.data);
+    }
+    revalidatePath("/dashboard/admin/fasilitas");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/fasilitas");
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, formError: error.message };
+    throw error;
+  }
+}
+
+/** Hapus butir fasilitas atau kartu olahraga. */
+export async function deleteFacilityItemAction(itemId) {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, formError: "Hanya admin." };
+
+  try {
+    await deleteFacilityItem(itemId);
+    revalidatePath("/dashboard/admin/fasilitas");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/fasilitas");
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, formError: error.message };
+    throw error;
+  }
+}
+
+/** Tambah/ubah berita dan pengaturan terbitnya. */
+export async function saveNewsAction(input) {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, formError: "Hanya admin." };
+
+  try {
+    if (input?.id) {
+      const parsed = newsPostUpdateSchema.safeParse(input);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          formError: "Periksa isian berita.",
+          fieldErrors: toFieldErrors(parsed.error),
+        };
+      }
+      await updateNewsPost(input.id, parsed.data);
+    } else {
+      const parsed = newsPostSchema.safeParse(input);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          formError: "Periksa isian berita.",
+          fieldErrors: toFieldErrors(parsed.error),
+        };
+      }
+      await createNewsPost(parsed.data, user.id);
+    }
+    revalidatePath("/dashboard/admin/berita");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/berita");
+    revalidatePath("/");
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, formError: error.message };
+    throw error;
+  }
+}
+
+/** Hapus berita. */
+export async function deleteNewsAction(postId) {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, formError: "Hanya admin." };
+
+  try {
+    await deleteNewsPost(postId);
+    revalidatePath("/dashboard/admin/berita");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/berita");
+    revalidatePath("/");
+    return { ok: true };
+  } catch (error) {
+    if (isAppError(error)) return { ok: false, formError: error.message };
+    throw error;
+  }
+}
+
+/** Tambah/ubah kategori berita. */
+export async function saveNewsCategoryAction(input) {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, formError: "Hanya admin." };
+
+  try {
+    if (input?.id) {
+      const parsed = newsCategoryUpdateSchema.safeParse(input);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          formError: "Periksa isian kategori berita.",
+          fieldErrors: toFieldErrors(parsed.error),
+        };
+      }
+      await updateNewsCategory(input.id, parsed.data);
+    } else {
+      const parsed = newsCategorySchema.safeParse(input);
+      if (!parsed.success) {
+        return {
+          ok: false,
+          formError: "Periksa isian kategori berita.",
+          fieldErrors: toFieldErrors(parsed.error),
+        };
+      }
+      await createNewsCategory(parsed.data);
+    }
+    revalidatePath("/dashboard/admin/berita");
+    revalidatePath("/berita");
+    revalidatePath("/");
     return { ok: true };
   } catch (error) {
     if (isAppError(error)) return { ok: false, formError: error.message };

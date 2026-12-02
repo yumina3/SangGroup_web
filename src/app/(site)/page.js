@@ -5,6 +5,16 @@ import NewsSection from "@/components/site/NewsSection";
 import PortfolioSection from "@/components/site/PortfolioSection";
 import TourSection from "@/components/site/TourSection";
 import VisitSection from "@/components/site/VisitSection";
+<<<<<<< Updated upstream
+=======
+import { getSessionProfile } from "@/lib/auth/session";
+import {
+  listFavoriteIds,
+  listPublicProperties,
+} from "@/lib/properties/catalog";
+import { favoriteViewer } from "@/lib/properties/viewer";
+import { listPublicHeroSlides } from "@/lib/services/hero";
+>>>>>>> Stashed changes
 
 export const metadata = {
   title: "Sang Group — Residential & Lifestyle Community",
@@ -20,10 +30,26 @@ export const metadata = {
  * Hero → Explore → Nature/Facilities → Tour 360° → Portfolio → GIS → News →
  * VIP Contact. Navbar & footer datang dari layout (site).
  */
+<<<<<<< Updated upstream
 export default function BerandaPage() {
+=======
+export default async function BerandaPage() {
+  const [propertiesResult, profile, heroResult] = await Promise.all([
+    listPublicProperties(),
+    getSessionProfile(),
+    listPublicHeroSlides(),
+  ]);
+
+  const viewer = favoriteViewer(profile);
+  const favoriteIds =
+    viewer.isBuyer && viewer.isActive
+      ? await listFavoriteIds(profile.id)
+      : new Set();
+
+>>>>>>> Stashed changes
   return (
     <>
-      <HeroSite />
+      <HeroSite slides={heroResult.ok ? heroResult.slides : []} />
       <ExploreBand />
       <NatureSection />
       <TourSection />

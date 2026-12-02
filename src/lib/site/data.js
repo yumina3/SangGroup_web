@@ -165,7 +165,6 @@ export const PORTFOLIO = {
     ],
   },
   cta: "Detail Tipe & Denah",
-  detailHref: "/sang-dipa",
 };
 
 export const GIS = {

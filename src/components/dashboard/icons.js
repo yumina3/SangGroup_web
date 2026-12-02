@@ -395,3 +395,111 @@ export function IconMoreVertical(props) {
   );
 }
 
+<<<<<<< Updated upstream
+=======
+export function IconTrendUp(props) {
+  return (
+    <Svg {...props}>
+      <path d="m3 17 6-6 4 4 8-8" />
+      <path d="M15 7h6v6" />
+    </Svg>
+  );
+}
+
+export function IconTrendDown(props) {
+  return (
+    <Svg {...props}>
+      <path d="m3 7 6 6 4-4 8 8" />
+      <path d="M15 17h6v-6" />
+    </Svg>
+  );
+}
+
+export function IconTarget(props) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+export function IconWallet(props) {
+  return (
+    <Svg {...props}>
+      <rect x="3" y="6" width="18" height="13" rx="2" />
+      <path d="M3 10h18" />
+      <circle cx="16.5" cy="14.5" r="1" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+export function IconSparkles(props) {
+  return (
+    <Svg {...props}>
+      <path d="m12 3 1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7z" />
+      <path d="M18 15.5 18.8 18 21 18.8 18.8 19.6 18 22 17.2 19.6 15 18.8 17.2 18z" />
+    </Svg>
+  );
+}
+
+export function IconHourglass(props) {
+  return (
+    <Svg {...props}>
+      <path d="M6 3h12M6 21h12" />
+      <path d="M7 3c0 4 5 5 5 9s-5 5-5 9M17 3c0 4-5 5-5 9s5 5 5 9" />
+    </Svg>
+  );
+}
+
+export function IconPin(props) {
+  return (
+    <Svg {...props}>
+      <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </Svg>
+  );
+}
+
+export function IconHeart(props) {
+  return (
+    <Svg {...props}>
+      <path d="M12 20.3 4.9 13.4a4.8 4.8 0 0 1 0-6.9 4.9 4.9 0 0 1 6.9 0l.2.2.2-.2a4.9 4.9 0 0 1 6.9 0 4.8 4.8 0 0 1 0 6.9z" />
+    </Svg>
+  );
+}
+
+/** Tombol "Cetak" pada laporan. */
+export function IconPrinter(props) {
+  return (
+    <Svg {...props}>
+      <path d="M7 8V3.5h10V8" />
+      <rect x="3.5" y="8" width="17" height="8" rx="2" />
+      <path d="M7 13h10v7.5H7z" />
+    </Svg>
+  );
+}
+
+/** Catatan kaki ringkasan kategori (pie chart). */
+export function IconPieChart(props) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z" />
+      <path d="M15 3.9A8.5 8.5 0 0 1 20.6 9H15z" />
+    </Svg>
+  );
+}
+
+/** Menu "Rekap Properti" pada sidebar admin. */
+export function IconTableChart(props) {
+  return (
+    <Svg {...props}>
+      <rect x="3.5" y="4" width="17" height="16" rx="2" />
+      <path d="M3.5 9.5h17M9.5 9.5V20" />
+    </Svg>
+  );
+}
+
+
+>>>>>>> Stashed changes

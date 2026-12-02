@@ -11,6 +11,9 @@
     "db:generate": "prisma generate --config prisma7.config.ts",
     "db:migrate": "prisma migrate deploy --config prisma7.config.ts",
     "db:seed": "node prisma/seed.mts",
+    "db:seed:news": "node scripts/seed-news.mjs",
+    "db:seed:hero": "node scripts/seed-hero.mjs",
+    "db:seed:facilities": "node scripts/seed-facilities.mjs",
     "db:studio": "prisma studio --config prisma7.config.ts",
     "worker": "node worker/index.mts",
     "notifications:requeue": "node scripts/requeue-pending.mts",
@@ -24,7 +27,12 @@
     "bullmq": "^5.34.0",
     "ioredis": "^5.4.0",
     "leaflet": "^1.9.4",
+<<<<<<< Updated upstream
     "next": "16.4.3",
+=======
+    "next": "16.4.6",
+    "pg": "^8.23.1",
+>>>>>>> Stashed changes
     "pino": "^10.4.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

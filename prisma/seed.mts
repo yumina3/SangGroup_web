@@ -7,7 +7,7 @@
  * - NEXT_PUBLIC_SUPABASE_URL
  * - SUPABASE_SERVICE_ROLE_KEY  (untuk membuat akun Auth)
  * - DATABASE_URL               (Postgres Supabase)
- * - SUPABASE_STORAGE_BUCKET    (default: property-images, harus publik)
+ * - SUPABASE_STORAGE_BUCKET    (default: property_images, harus publik)
  *
  * Isi: 1 admin, 1 agen, 2 pembeli, 3 proyek, 3 kategori, 6 listing dengan
  * variasi status (approved/pending/rejected; tersedia/dipesan/terjual),
@@ -26,7 +26,7 @@ try {
 }
 
 const { NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL } = process.env;
-const BUCKET = process.env.SUPABASE_STORAGE_BUCKET || "property-images";
+const BUCKET = process.env.SUPABASE_STORAGE_BUCKET || "property_images";
 
 if (!NEXT_PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !DATABASE_URL) {
   console.error(
@@ -97,28 +97,34 @@ const PROJECTS = [
     name: "Sang Dipa Residence",
     slug: "sang-dipa",
     description:
-      "Perumahan tropis modern di Semarang selatan dengan konsep kawasan hijau terpadu. Data simulasi untuk demo akademik.",
+      "Cluster eksklusif di lereng Candisari dengan panorama kota Semarang, elevasi 160 mdpl, ruang terbuka hijau 40%, dan akses tol Jatingaleh sekitar 8 menit. Hunian tropis kontemporer dengan legalitas SHM.",
     address: "Kec. Candisari, Kota Semarang, Jawa Tengah",
     latitude: "-7.011240",
     longitude: "110.413510",
+    coverImagePath:
+      "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1600&q=80",
   },
   {
     name: "Sang Wira Residence",
     slug: "sang-wira",
     description:
-      "Cluster hunian dekat kampus dan fasilitas kota. Data simulasi untuk demo akademik.",
+      "Kawasan hunian dan komersial di koridor Tembalang, lima menit dari kampus UNDIP. Menawarkan rumah tapak dan ruko dua lantai dengan akses cepat ke fasilitas pendidikan, rumah sakit, dan jalan tol.",
     address: "Kec. Tembalang, Kota Semarang, Jawa Tengah",
     latitude: "-7.053110",
     longitude: "110.437720",
+    coverImagePath:
+      "https://images.unsplash.com/photo-1580587771525-78b9dba3b914?auto=format&fit=crop&w=1600&q=80",
   },
   {
     name: "Sang Naya Residence",
     slug: "sang-naya",
     description:
-      "Kawasan hunian dengan taman lingkungan dan akses tol. Data simulasi untuk demo akademik.",
+      "Hunian keluarga di Sambiroto dengan taman lingkungan, danau retensi, dan akses langsung ke jalan tol. Pilihan rumah tapak serta kavling siap bangun dengan legalitas SHM.",
     address: "Kec. Sambiroto, Kota Semarang, Jawa Tengah",
     latitude: "-7.061280",
     longitude: "110.441060",
+    coverImagePath:
+      "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=1600&q=80",
   },
 ];
 
@@ -277,9 +283,15 @@ async function main() {
         address: project.address,
         latitude: project.latitude,
         longitude: project.longitude,
+        coverImagePath: project.coverImagePath ?? null,
         isActive: true,
       },
-      update: { name: project.name, description: project.description, address: project.address },
+      update: {
+        name: project.name,
+        description: project.description,
+        address: project.address,
+        coverImagePath: project.coverImagePath ?? null,
+      },
     });
     projectIds[project.slug] = row.id;
   }

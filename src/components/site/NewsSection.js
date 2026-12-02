@@ -1,10 +1,17 @@
+import { listHomepageNews } from "@/lib/services/news";
 import { NEWS } from "@/lib/site/data";
 
 /**
  * Section 7: berita & insight.
  * Kartu memakai hijau sedikit lebih terang dari band agar terpisah.
+ *
+ * Tiga artikel terbaru yang ditandai "tampil di beranda" dibaca dari database.
+ * Bila belum ada data, kartu memakai data statis agar tampilan tidak kosong.
  */
-export default function NewsSection() {
+export default async function NewsSection() {
+  const result = await listHomepageNews(3);
+  const items = result.ok && result.items.length > 0 ? result.items : NEWS.items;
+
   return (
     <section id="news" className="bg-[#0d3b2e] px-6 py-20 lg:px-16">
       <div className="mx-auto max-w-7xl">
@@ -23,7 +30,7 @@ export default function NewsSection() {
         </div>
 
         <ul className="grid gap-6 md:grid-cols-3">
-          {NEWS.items.map((item) => (
+          {items.map((item) => (
             <li key={item.id}>
               <article className="flex h-full flex-col overflow-hidden rounded-xl bg-[#134e3f] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.45)]">
                 <div className="relative">
@@ -35,13 +42,13 @@ export default function NewsSection() {
                     loading="lazy"
                   />
                   <span className="absolute left-3 top-3 rounded-md bg-[#c5a869] px-2.5 py-1 font-sans text-[9px] font-bold uppercase tracking-[0.08em] text-[#0d3b2e]">
-                    {item.chip}
+                    {item.chip ?? item.category}
                   </span>
                 </div>
 
                 <div className="flex flex-1 flex-col p-5">
                   <p className="font-sans text-[10px] uppercase tracking-[0.06em] text-white/45">
-                    {item.meta}
+                    {item.metaPipe ?? item.meta}
                   </p>
                   <h3 className="mt-2 font-sans text-[18px] font-bold leading-snug text-white">
                     {item.title}

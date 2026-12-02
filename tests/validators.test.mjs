@@ -3,6 +3,9 @@ import test from "node:test";
 
 import {
   categorySchema,
+  facilityItemSchema,
+  facilityItemUpdateSchema,
+  heroSlideSchema,
   inquiryCreateSchema,
   inquiryStatusSchema,
   projectSchema,
@@ -20,6 +23,9 @@ const baseProperty = {
   buildingArea: 45,
   bedrooms: 3,
   bathrooms: 2,
+  unit: "A-12",
+  floors: 2,
+  city: "Semarang",
   address: "Jl. Ngesrep Timur V No. 25, Semarang",
   latitude: -7.0535,
   longitude: 110.438,
@@ -81,4 +87,62 @@ test("slug proyek harus URL-friendly", () => {
   assert.equal(projectSchema.safeParse({ name: "Sang Dipa", slug: "sang-dipa" }).success, true);
   assert.equal(projectSchema.safeParse({ name: "Sang Dipa", slug: "Sang Dipa" }).success, false);
   assert.equal(categorySchema.safeParse({ name: "Rumah" }).success, true);
+});
+
+test("slide hero wajib punya gambar", () => {
+  assert.equal(
+    heroSlideSchema.safeParse({ imagePath: "https://contoh.test/hero.jpg" }).success,
+    true,
+  );
+  assert.equal(heroSlideSchema.safeParse({ imagePath: "" }).success, false);
+  assert.equal(
+    heroSlideSchema.safeParse({
+      imagePath: "hero/gerbang.jpg",
+      imageAlt: "Gerbang utama",
+      sortOrder: 10,
+    }).success,
+    true,
+  );
+});
+
+test("urutan slide hero tidak boleh negatif", () => {
+  assert.equal(
+    heroSlideSchema.safeParse({ imagePath: "hero/a.jpg", sortOrder: -1 }).success,
+    false,
+  );
+});
+
+const baseFacility = {
+  kind: "facility",
+  title: "Taman & Danau",
+  body: "Ruang terbuka hijau dengan danau alami untuk keluarga.",
+  imagePath: "https://contoh.test/danau.jpg",
+  category: "Ekowisata Alami",
+  badge: "Danau Alami",
+  tone: "cream",
+  sortOrder: 10,
+};
+
+test("butir fasilitas valid lolos skema", () => {
+  assert.equal(facilityItemSchema.safeParse(baseFacility).success, true);
+  assert.equal(
+    facilityItemSchema.safeParse({ ...baseFacility, kind: "sport", tone: undefined }).success,
+    true,
+  );
+});
+
+test("jenis dan warna section fasilitas dibatasi", () => {
+  assert.equal(facilityItemSchema.safeParse({ ...baseFacility, kind: "lain" }).success, false);
+  assert.equal(facilityItemSchema.safeParse({ ...baseFacility, tone: "biru" }).success, false);
+  assert.equal(facilityItemSchema.safeParse({ ...baseFacility, imagePath: "" }).success, false);
+});
+
+test("slug fasilitas harus URL-friendly", () => {
+  assert.equal(facilityItemSchema.safeParse({ ...baseFacility, slug: "taman-danau" }).success, true);
+  assert.equal(facilityItemSchema.safeParse({ ...baseFacility, slug: "Taman Danau" }).success, false);
+});
+
+test("update parsial fasilitas boleh hanya status", () => {
+  assert.equal(facilityItemUpdateSchema.safeParse({ isActive: false }).success, true);
+  assert.equal(facilityItemUpdateSchema.safeParse({ sortOrder: -1 }).success, false);
 });
