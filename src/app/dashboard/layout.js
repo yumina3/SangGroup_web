@@ -1,30 +1,12 @@
-import Navbar from "@/components/agen/Navbar";
-import { ToastProvider } from "@/components/dashboard/Toast";
-import { requirePageUser } from "@/lib/auth/current-user";
-import { getAgentProfileView } from "@/lib/services/properties";
-
 export const metadata = {
-  title: { default: "Dashboard", template: "%s — Sang Group" },
+  title: { default: "Dashboard", template: "%s — SANG Group" },
 };
 
 /**
- * Layout grup dashboard agen — satu-satunya tempat navbar agen dipasang.
- *
- * Sesi diperiksa di server pada setiap request: tanpa sesi agen yang sah,
- * pengunjung diarahkan ke gerbang login /penjual. Peran dan status akun
- * dibaca dari database, bukan dari cookie.
+ * Layout netral untuk seluruh area dashboard. Pemeriksaan sesi dan kerangka
+ * tampilan dipasang di masing-masing portal (`penjual`, `pembeli`, `admin`)
+ * agar navbar agen tidak membungkus dashboard pembeli atau admin.
  */
-export const instant = false;
-
-export default async function DashboardGroupLayout({ children }) {
-  const user = await requirePageUser(["agent"]);
-  const agent = await getAgentProfileView(user.id);
-
-  return (
-    <ToastProvider>
-      <div className="ag-scope">
-        <Navbar agent={agent}>{children}</Navbar>
-      </div>
-    </ToastProvider>
-  );
+export default function DashboardGroupLayout({ children }) {
+  return children;
 }

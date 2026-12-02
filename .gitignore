@@ -1,57 +1,16 @@
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-
-# testing
-/coverage
-
-# next.js & build
-/.next/
-/out/
-/build
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-
-# prisma generated client
-/src/generated/prisma
-
-<<<<<<< Updated upstream
-# log hasil build dan script sementara (jangan masuk repo)
-build*.log
-=======
-# env files
-.env*
-!.env.example
-
-# logs & temporary scripts
-*.log
->>>>>>> Stashed changes
-*.tmp.mjs
-tmp-inspect.mjs
-fix-encoding.py
-<<<<<<< Updated upstream
-dev.log
-dev-penjual3.log
-=======
-moji.txt
-PROMPT-VERIFIKASI.md
-AGENTS.md
->>>>>>> Stashed changes
-
-# data lokal, OS & editor
+node_modules/
+.next/
+.turbo/
+.env
+.env.local
+.env.*.local
+coverage/
 .DS_Store
 .idea/
 .vscode/
 /uploads
+# Foto hasil unggah mode praktik (berkas seed di public/uploads/seed tetap di-commit)
+/public/uploads/properties/
 
 # kunci & sertifikat
 *.pem
@@ -59,13 +18,20 @@ AGENTS.md
 *.crt
 *.p12
 
-<<<<<<< Updated upstream
-# unggahan pengguna bila ada di lokal
-/uploads
-
-PROMPT-VERIFIKASI.md
-AGENTS.md deals
-=======
 # folder dokumentasi lokal (tidak di-push)
 /docs/
->>>>>>> Stashed changes
+
+# dari origin/main
+*.log
+src/generated/prisma/
+
+# konfigurasi deployment lokal
+.vercel/
+
+# arsip zip (salinan dari folder sumber, bukan bagian build)
+*.zip
+
+# file sementara/dev yang tidak dipakai aplikasi
+PROMPT-VERIFIKASI.md
+fix-encoding.py
+tmp-*.log

@@ -16,14 +16,14 @@ import {
   IconSettings,
   IconExit,
 } from "@/components/dashboard/icons";
-import { penjualLogoutAction } from "@/app/penjual/actions";
+import { agentLogoutAction } from "@/app/(auth)/logout/actions";
 import { AGENT_NAV_GROUPS, FALLBACK_NAV_ICON, NAV_STATUS } from "./agent-nav";
 
 /**
  * NAVBAR AGEN — satu-satunya tempat sidebar dan topbar dashboard agen
  * dideklarasikan.
  *
- * Dipasang sekali di `src/app/dashboard/layout.js`; semua halaman
+ * Dipasang sekali di `src/app/dashboard/penjual/layout.js`; semua halaman
  * `/dashboard/**` (ringkasan, properti, pengajuan, pengaturan, dst.) memakai
  * navbar ini tanpa membuat navbar sendiri.
  *
@@ -36,7 +36,7 @@ export default function Navbar({ agent, children }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
-    <div className="min-h-dvh bg-ag-ivory font-sans text-ag-slate">
+    <div className="min-h-dvh bg-ag-sidebar font-sans text-ag-slate">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ag-forest focus:shadow-lg"
@@ -44,26 +44,29 @@ export default function Navbar({ agent, children }) {
         Lompat ke konten utama
       </a>
 
-      {/* Hijau tua setinggi penuh dari atas sampai dasar layar. */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[var(--ag-sidebar-w)] lg:block">
-        <Sidebar agent={agent} />
-      </aside>
+      <div className="flex min-h-dvh w-full flex-col bg-ag-sidebar lg:flex-row lg:gap-2 lg:p-3 xl:p-3.5">
+        <aside className="hidden w-[256px] shrink-0 lg:block">
+          <div className="sticky top-3 flex h-[calc(100dvh-1.5rem)] flex-col">
+            <Sidebar />
+          </div>
+        </aside>
 
-      <MenuDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+        <MenuDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
-      <div className="lg:pl-[var(--ag-sidebar-w)]">
-        <Topbar
-          agent={agent}
-          menuOpen={drawerOpen}
-          onToggleMenu={() => setDrawerOpen((value) => !value)}
-        />
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-[1200px] px-4 py-6 outline-none md:px-6 md:py-8"
-        >
-          {children}
-        </main>
+        <div className="flex min-h-0 flex-1 flex-col bg-ag-ivory lg:rounded-t-[26px] lg:shadow-xl">
+          <Topbar
+            agent={agent}
+            menuOpen={drawerOpen}
+            onToggleMenu={() => setDrawerOpen((value) => !value)}
+          />
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="w-full flex-1 px-4 py-6 outline-none md:px-8 md:py-8"
+          >
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );
@@ -76,7 +79,7 @@ export default function Navbar({ agent, children }) {
  * menggulir bila daftar melebihi tinggi layar; kepala merek dan tautan
  * "kembali ke situs" tetap menempel.
  */
-export function Sidebar({ agent }) {
+export function Sidebar() {
   return (
     <div className="flex h-full flex-col bg-ag-sidebar text-white">
       <div className="shrink-0">
@@ -88,19 +91,6 @@ export function Sidebar({ agent }) {
       </div>
 
       <div className="shrink-0 space-y-1 border-t border-white/10 px-3 py-3">
-        {agent ? (
-          <Link
-            href="/dashboard/penjual/pengaturan"
-            className="flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-white/10"
-          >
-            <AgentAvatar agent={agent} size={32} />
-            <span className="min-w-0 leading-tight">
-              <span className="block truncate text-[13px] font-semibold text-white">{agent.name}</span>
-              <span className="block truncate text-[11px] text-ag-gold-light">Agen · {agent.agentCode}</span>
-            </span>
-          </Link>
-        ) : null}
-
         <Link
           href="/"
           className="flex min-h-9 items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium text-white/70 hover:bg-white/10 hover:text-white"
@@ -118,9 +108,10 @@ export function SidebarBrand({ onNavigate, compact = false }) {
     <Link
       href="/"
       onClick={onNavigate}
-      className={["flex items-center gap-3 no-underline", compact ? "h-14 px-5" : "h-20 px-6"].join(
-        " ",
-      )}
+      className={[
+        "flex items-center gap-3 no-underline",
+        compact ? "h-14 px-5" : "h-20 px-6",
+      ].join(" ")}
       aria-label="Sang Group — beranda"
     >
       <span
@@ -137,7 +128,9 @@ export function SidebarBrand({ onNavigate, compact = false }) {
         />
       </span>
       <span className="block leading-none">
-        <span className="block text-[15px] font-semibold tracking-tight text-white">SANG GROUP</span>
+        <span className="block text-[15px] font-semibold tracking-tight text-white">
+          SANG GROUP
+        </span>
         <span className="mt-1 block text-[11px] font-bold uppercase tracking-[0.12em] text-ag-gold-light">
           Estate System
         </span>
@@ -179,7 +172,10 @@ export function SidebarNav({ onNavigate }) {
                       data-nav-href={item.href}
                       className="ag-nav-link flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium leading-5 text-white/80 hover:bg-white/10 hover:text-white"
                     >
-                      <Icon size={18} className="ag-nav-icon shrink-0 text-white/70" />
+                      <Icon
+                        size={18}
+                        className="ag-nav-icon shrink-0 text-white/70"
+                      />
                       <span className="flex-1 truncate">{item.label}</span>
                       <span
                         aria-hidden="true"
@@ -216,7 +212,7 @@ export function SidebarNav({ onNavigate }) {
  */
 export function Topbar({ agent, onToggleMenu, menuOpen = false }) {
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-ag-line bg-white px-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] md:h-20 md:gap-4 md:px-6">
+    <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-ag-line bg-white px-4 py-2 shadow-[0_1px_4px_rgba(0,0,0,0.03)] md:gap-3 md:px-6 lg:static lg:rounded-t-[26px] lg:py-0">
       <button
         type="button"
         onClick={onToggleMenu}
@@ -231,7 +227,7 @@ export function Topbar({ agent, onToggleMenu, menuOpen = false }) {
       <form
         role="search"
         action="/dashboard/penjual/properti"
-        className="hidden min-w-0 flex-1 md:block md:max-w-xl"
+        className="hidden min-w-0 flex-1 md:block md:max-w-md xl:max-w-lg"
       >
         <div className="relative flex items-center">
           <IconSearch
@@ -246,22 +242,22 @@ export function Topbar({ agent, onToggleMenu, menuOpen = false }) {
             name="q"
             type="search"
             placeholder="Cari kaveling, nomor unit, atau nama klien..."
-            className="h-10 w-full rounded-lg border border-ag-line bg-ag-surface-low pl-10 pr-3 text-[13px] text-ag-slate placeholder:text-ag-slate-muted transition-colors focus:border-ag-gold-base focus:bg-white focus:outline-none"
+            className="h-10 w-full rounded-full border border-ag-line bg-ag-surface-low pl-10 pr-3 text-[13px] text-ag-slate placeholder:text-ag-slate-muted transition-colors focus:border-ag-gold-base focus:bg-white focus:outline-none"
           />
         </div>
       </form>
 
-      <div className="flex flex-1 items-center justify-end gap-2 md:flex-none md:gap-3">
+      <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5 md:gap-2.5">
         <a
           href="/dashboard/penjual/properti/baru"
-          className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-ag-forest px-3 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-ag-forest-medium"
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-ag-forest px-3 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-ag-forest-medium"
         >
           <IconPlus size={18} />
-          <span className="hidden sm:inline">Tambah Listing</span>
-          <span className="sr-only sm:hidden">Tambah Listing</span>
+          <span className="hidden lg:inline">Tambah Listing</span>
+          <span className="sr-only lg:hidden">Tambah Listing</span>
         </a>
 
-        <div className="flex items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5">
           <a
             href="/dashboard/penjual/pengajuan?tab=jadwal"
             aria-label="Jadwal kunjungan"
@@ -278,7 +274,10 @@ export function Topbar({ agent, onToggleMenu, menuOpen = false }) {
           </a>
         </div>
 
-        <span aria-hidden="true" className="mx-1 hidden h-8 w-px bg-ag-line sm:block" />
+        <span
+          aria-hidden="true"
+          className="mx-0.5 hidden h-8 w-px shrink-0 bg-ag-line sm:block"
+        />
 
         {agent ? <ProfileMenu agent={agent} /> : null}
       </div>
@@ -299,7 +298,10 @@ export function ProfileMenu({ agent }) {
     if (!open) return undefined;
 
     function handlePointer(event) {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target)
+      ) {
         setOpen(false);
       }
     }
@@ -323,15 +325,22 @@ export function ProfileMenu({ agent }) {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls="agent-profile-menu"
-        className="flex items-center gap-2.5 rounded-lg px-1 py-1 text-left transition-colors hover:bg-ag-surface-low"
+        className="flex min-w-0 items-center gap-2.5 rounded-lg px-1 py-1 text-left transition-colors hover:bg-ag-surface-low"
         aria-label={`Profil agen ${agent.name}`}
       >
-        <AgentAvatar agent={agent} />
-        <span className="hidden flex-col leading-tight sm:flex">
-          <span className="text-[13px] font-bold text-ag-slate">{agent.name}</span>
-          <span className="text-[11px] text-ag-slate-muted">Agen · {agent.agentCode}</span>
+        <AgentAvatar agent={agent} size={34} />
+        <span className="hidden min-w-0 flex-col leading-tight xl:flex">
+          <span className="max-w-[140px] truncate text-[13px] font-bold text-ag-slate">
+            {agent.name}
+          </span>
+          <span className="max-w-[140px] truncate text-[11px] text-ag-slate-muted">
+            Agen · {agent.agentCode}
+          </span>
         </span>
-        <IconChevronDown size={16} className="hidden text-ag-slate-muted sm:block" />
+        <IconChevronDown
+          size={16}
+          className="hidden shrink-0 text-ag-slate-muted xl:block"
+        />
       </button>
 
       {open ? (
@@ -342,9 +351,15 @@ export function ProfileMenu({ agent }) {
           className="absolute right-0 z-40 mt-1.5 w-64 rounded-lg border border-ag-line bg-white p-1.5 shadow-lg"
         >
           <div className="border-b border-slate-100 px-2.5 pb-2.5 pt-1.5">
-            <p className="truncate text-[13px] font-bold text-ag-slate">{agent.name}</p>
-            <p className="truncate text-[11.5px] text-ag-slate-muted">{agent.email}</p>
-            <p className="mt-1 text-[11px] text-ag-slate-muted">Agen · {agent.agentCode}</p>
+            <p className="truncate text-[13px] font-bold text-ag-slate">
+              {agent.name}
+            </p>
+            <p className="truncate text-[11.5px] text-ag-slate-muted">
+              {agent.email}
+            </p>
+            <p className="mt-1 text-[11px] text-ag-slate-muted">
+              Agen · {agent.agentCode}
+            </p>
           </div>
 
           <Link
@@ -366,7 +381,10 @@ export function ProfileMenu({ agent }) {
             Keamanan akun
           </Link>
 
-          <form action={penjualLogoutAction} className="mt-1 border-t border-slate-100 pt-1">
+          <form
+            action={agentLogoutAction}
+            className="mt-1 border-t border-slate-100 pt-1"
+          >
             <button
               type="submit"
               role="menuitem"
@@ -434,7 +452,9 @@ export function MenuDrawer({ open, onClose }) {
       }
       if (event.key !== "Tab" || !panelRef.current) return;
 
-      const focusable = panelRef.current.querySelectorAll('a[href], button:not([disabled])');
+      const focusable = panelRef.current.querySelectorAll(
+        "a[href], button:not([disabled])",
+      );
       if (focusable.length === 0) return;
 
       const first = focusable[0];
@@ -456,7 +476,9 @@ export function MenuDrawer({ open, onClose }) {
   }, [open]);
 
   return (
-    <div className={`fixed inset-0 z-50 lg:hidden ${open ? "" : "pointer-events-none"}`}>
+    <div
+      className={`fixed inset-0 z-50 lg:hidden ${open ? "" : "pointer-events-none"}`}
+    >
       <div
         onClick={onClose}
         aria-hidden="true"
@@ -496,7 +518,7 @@ export function MenuDrawer({ open, onClose }) {
           >
             Kembali ke situs publik
           </Link>
-          <form action={penjualLogoutAction}>
+          <form action={agentLogoutAction}>
             <button
               type="submit"
               className="flex min-h-9 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] font-medium text-white/70 hover:bg-white/10 hover:text-white"

@@ -9,11 +9,12 @@ export const metadata = {
 /**
  * Halaman Tentang Kami (/about).
  *
- * Sumber: docs/site/tentang_kami_sang_group_semarang/code.html — empat section:
- *   1. Hero gradien + tiga kartu pilar (3 Kawasan / 100% SHM / 40% RTH)
+ * Sumber: docs/site/tentang_kami_sang_group_semarang/code.html — lima section:
+ *   1. Hero gradien
  *   2. Visi & Misi dalam satu kartu terbelah dua
  *   3. Perjalanan (timeline foto lingkaran bertumpuk)
- *   4. Tim pakar (deretan kartu potret)
+ *   4. Statistik pilar (3 Kawasan / 100% SHM / 40% RTH)
+ *   5. Tim pakar (deretan kartu potret)
  *
  * Navbar dan footer dipasang oleh layout grup (site), bukan di sini.
  */
@@ -32,37 +33,13 @@ export default function AboutPage() {
         />
 
         <div className="relative z-10 mx-auto max-w-7xl px-6">
-          <div className="mx-auto mb-16 max-w-4xl text-center">
+          <div className="mx-auto max-w-4xl text-center">
             <h1 className="mb-6 font-sans text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl md:text-5xl lg:text-[52px]">
               {ABOUT_HERO.title}
             </h1>
             <p className="mx-auto max-w-3xl font-sans text-base font-light leading-relaxed text-stone-300 md:text-lg">
               {ABOUT_HERO.body}
             </p>
-          </div>
-
-          <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-3">
-            {ABOUT_HERO.pillars.map((pillar) => (
-              <div
-                key={pillar.id}
-                className="flex flex-col justify-between border border-[#c5a869]/30 bg-[#09281F]/90 p-8 shadow-xl backdrop-blur-sm"
-              >
-                <div>
-                  <div className="mb-3 font-sans text-4xl font-extrabold tracking-tight text-[#c5a869] lg:text-5xl">
-                    {pillar.stat}
-                  </div>
-                  <span className="mb-3 block font-sans text-xs font-semibold uppercase tracking-[0.2em] text-stone-400">
-                    {pillar.statLabel}
-                  </span>
-                  <p className="font-sans text-sm font-light leading-relaxed text-stone-300">
-                    {pillar.body}
-                  </p>
-                </div>
-                <p className="mt-6 border-t border-white/10 pt-4 font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#c5a869]">
-                  {pillar.title}
-                </p>
-              </div>
-            ))}
           </div>
         </div>
       </section>
@@ -204,7 +181,45 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* ============ 4. TIM PAKAR ============ */}
+      {/* ============ 4. STATISTIK PILAR ============ */}
+      <section
+        aria-label="Statistik kawasan Sang Group"
+        className="relative w-full overflow-hidden bg-[#0B3126] py-16 text-white lg:py-20"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 opacity-20 mix-blend-overlay"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 20% 20%, rgba(197,168,89,0.55), transparent 45%), radial-gradient(circle at 80% 70%, rgba(197,168,89,0.35), transparent 40%)",
+          }}
+        />
+        <div className="relative z-10 mx-auto grid max-w-5xl grid-cols-1 gap-6 px-6 md:grid-cols-3">
+          {ABOUT_HERO.pillars.map((pillar) => (
+            <div
+              key={pillar.id}
+              className="flex flex-col justify-between border border-[#c5a869]/30 bg-[#09281F]/90 p-8 shadow-xl backdrop-blur-sm"
+            >
+              <div>
+                <div className="mb-3 font-sans text-4xl font-extrabold tracking-tight text-[#c5a869] lg:text-5xl">
+                  {pillar.stat}
+                </div>
+                <span className="mb-3 block font-sans text-xs font-semibold uppercase tracking-[0.2em] text-stone-400">
+                  {pillar.statLabel}
+                </span>
+                <p className="font-sans text-sm font-light leading-relaxed text-stone-300">
+                  {pillar.body}
+                </p>
+              </div>
+              <p className="mt-6 border-t border-white/10 pt-4 font-sans text-[11px] font-bold uppercase tracking-[0.14em] text-[#c5a869]">
+                {pillar.title}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ============ 5. TIM PAKAR ============ */}
       <section className="relative w-full overflow-hidden bg-[#0d3b2e] py-20 text-white lg:py-28">
         <div className="mx-auto max-w-7xl px-6">
           <div className="mb-16 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
@@ -221,17 +236,15 @@ export default function AboutPage() {
             </p>
           </div>
 
-          <ul className="mx-auto flex max-w-6xl flex-wrap items-end justify-center gap-5 py-8 lg:flex-nowrap">
-            {TEAM.members.map((member, index) => {
-              const featured = index === 2;
+          {/* Limabidang sejajar: tidak ada kartu yang ditinggikan, membesar,
+              atau membawa border lebih tebal. Efek besar diterapkan saat kartu
+              diklik (:active) dan digabung dengan hover untuk pengguna tetikus. */}
+          <ul className="mx-auto flex max-w-6xl flex-wrap items-stretch justify-center gap-5 py-8 lg:flex-nowrap">
+            {TEAM.members.map((member) => {
               return (
                 <li
                   key={member.name}
-                  className={`group relative flex h-[440px] w-[260px] shrink-0 flex-col overflow-hidden rounded-[32px] border bg-[#09281F] shadow-2xl transition-all duration-500 hover:-translate-y-3 ${
-                    featured
-                      ? "z-20 h-[480px] w-[270px] border-2 border-[#c5a869] sm:w-[280px] lg:w-[235px]"
-                      : "border-[#c5a869]/40 hover:border-[#c5a869] sm:w-[270px] lg:w-[220px]"
-                  }`}
+                  className="group relative flex h-[440px] w-[260px] shrink-0 origin-center flex-col overflow-hidden rounded-[32px] border border-[#c5a869]/40 bg-[#09281F] shadow-2xl transition-transform duration-300 ease-out hover:border-[#c5a869] hover:scale-105 active:scale-105 active:border-[#c5a869] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 lg:w-[220px]"
                 >
                   <div className="relative h-[310px] w-full overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}

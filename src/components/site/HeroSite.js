@@ -1,69 +1,24 @@
-"use client";
-
-import { useEffect, useMemo, useState } from "react";
-
 import { BRAND, HERO, ABOUT } from "@/lib/site/data";
-
-const AUTOPLAY_MS = 6000;
 
 /**
  * Section 1 + 2: hero beranda.
  *
  * Mengikuti docs/site/beranda.../code.html: foto penuh dengan dua overlay
  * gradasi, wordmark kanan atas, judul rata kanan, dan strip info bawah.
- *
- * Gambar latar berasal dari tabel `hero_slides` (lewat props server) dan
- * berganti otomatis. Bila database belum berisi slide, gambar statis lama
- * dipakai agar tampilan tidak berubah.
  */
-export default function HeroSite({ slides = [] }) {
-  const list = useMemo(() => {
-    const valid = (slides ?? []).filter((slide) => slide?.image);
-    return valid.length
-      ? valid
-      : [{ id: "hero-fallback", image: HERO.image, alt: HERO.alt }];
-  }, [slides]);
-
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    if (list.length < 2) return undefined;
-
-    // Hormati preferensi pengguna yang meminta animasi dikurangi.
-    const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    if (media?.matches) return undefined;
-
-    const timer = window.setInterval(() => {
-      setIndex((value) => (value + 1) % list.length);
-    }, AUTOPLAY_MS);
-
-    return () => window.clearInterval(timer);
-  }, [list.length]);
-
-  const active = index % list.length;
-
+export default function HeroSite() {
   return (
     <section
       className="relative flex h-[620px] w-full flex-col justify-between overflow-hidden bg-[#08231B] lg:h-[720px]"
       aria-label="Sorotan kawasan"
     >
       <div className="absolute inset-0 z-0">
-        {list.map((slide, position) => {
-          const isActive = position === active;
-          return (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={slide.id ?? position}
-              src={slide.image}
-              alt={isActive ? slide.alt || HERO.alt : ""}
-              className={`absolute inset-0 h-full w-full object-cover object-center brightness-95 transition-opacity duration-1000 ease-in-out ${
-                isActive ? "opacity-100" : "opacity-0"
-              }`}
-              loading={position === 0 ? "eager" : "lazy"}
-              fetchPriority={position === 0 ? "high" : "auto"}
-            />
-          );
-        })}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={HERO.image}
+          alt={HERO.alt}
+          className="h-full w-full object-cover object-center brightness-95"
+        />
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-l from-[#08231B]/90 via-[#08231B]/40 to-transparent"
@@ -77,7 +32,7 @@ export default function HeroSite({ slides = [] }) {
       {/* Wordmark kanan atas */}
       <div className="relative z-10 mx-auto flex w-full max-w-7xl justify-end px-6 pt-8 lg:px-16">
         <div className="text-right">
-          <div className="font-serif text-2xl font-bold italic leading-none tracking-tight text-site-gold lg:text-3xl">
+          <div className="font-luxury text-2xl font-bold italic leading-none tracking-tight text-site-gold lg:text-3xl">
             Sang Group
           </div>
           <div className="mt-0.5 font-sans text-[8px] font-medium uppercase tracking-[0.25em] text-white/90">
@@ -89,10 +44,10 @@ export default function HeroSite({ slides = [] }) {
       {/* Judul utama */}
       <div className="relative z-10 mx-auto my-auto flex w-full max-w-7xl justify-end px-6 lg:px-16">
         <div className="max-w-xl text-right">
-          <h1 className="mb-3 font-serif text-5xl font-semibold leading-[1.08] tracking-tight text-white sm:text-6xl lg:text-7xl">
+          <h1 className="mb-3 font-luxury text-5xl font-semibold leading-[1.08] tracking-tight text-white sm:text-6xl lg:text-7xl">
             {HERO.title}
             <br />
-            <span className="font-serif font-normal italic text-site-gold">
+            <span className="font-luxury font-normal italic text-site-gold">
               {HERO.titleAccent}
             </span>
           </h1>

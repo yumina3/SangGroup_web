@@ -1,20 +1,13 @@
 import HeroSite from "@/components/site/HeroSite";
 import { ExploreBand, NatureSection } from "@/components/site/HomeSections";
 import GisSection from "@/components/site/GisSection";
-import NewsSection from "@/components/site/NewsSection";
 import PortfolioSection from "@/components/site/PortfolioSection";
-import TourSection from "@/components/site/TourSection";
-import VisitSection from "@/components/site/VisitSection";
-<<<<<<< Updated upstream
-=======
 import { getSessionProfile } from "@/lib/auth/session";
 import {
   listFavoriteIds,
   listPublicProperties,
 } from "@/lib/properties/catalog";
 import { favoriteViewer } from "@/lib/properties/viewer";
-import { listPublicHeroSlides } from "@/lib/services/hero";
->>>>>>> Stashed changes
 
 export const metadata = {
   title: "Sang Group — Residential & Lifestyle Community",
@@ -22,22 +15,19 @@ export const metadata = {
     "Kawasan hunian terpadu dan arsitektur tropis terbaik di Semarang: Sang Dipa Candisari, Sang Wira Tembalang, dan Sang Naya Sambiroto.",
 };
 
+/** Beranda membaca sesi dan katalog properti pada setiap request. */
+export const instant = false;
+
 /**
  * Beranda situs publik.
  *
- * Section disusun bertahap mengikuti docs/site/
- * beranda_sang_group_persis_gambar_referensi/code.html:
- * Hero → Explore → Nature/Facilities → Tour 360° → Portfolio → GIS → News →
- * VIP Contact. Navbar & footer datang dari layout (site).
+ * Kartu portofolio dan marker GIS menggunakan listing terverifikasi dari
+ * database agar katalog dan peta tidak memakai koordinat statis.
  */
-<<<<<<< Updated upstream
-export default function BerandaPage() {
-=======
 export default async function BerandaPage() {
-  const [propertiesResult, profile, heroResult] = await Promise.all([
+  const [propertiesResult, profile] = await Promise.all([
     listPublicProperties(),
     getSessionProfile(),
-    listPublicHeroSlides(),
   ]);
 
   const viewer = favoriteViewer(profile);
@@ -46,17 +36,17 @@ export default async function BerandaPage() {
       ? await listFavoriteIds(profile.id)
       : new Set();
 
->>>>>>> Stashed changes
   return (
     <>
-      <HeroSite slides={heroResult.ok ? heroResult.slides : []} />
+      <HeroSite />
       <ExploreBand />
       <NatureSection />
-      <TourSection />
-      <PortfolioSection />
-      <GisSection />
-      <NewsSection />
-      <VisitSection />
+      <PortfolioSection
+        properties={propertiesResult.ok ? propertiesResult.properties : []}
+        viewer={viewer}
+        favoriteIds={[...favoriteIds]}
+      />
+      <GisSection properties={propertiesResult.ok ? propertiesResult.properties : []} />
     </>
   );
 }

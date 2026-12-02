@@ -3,11 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import {
-  changeSaleStatusAction,
-  deletePropertyAction,
-  submitPropertyAction,
-} from "@/app/dashboard/penjual/properti/actions";
 import ActionButton from "@/components/dashboard/ActionButton";
 import Modal from "@/components/dashboard/Modal";
 import { useToast } from "@/components/dashboard/Toast";
@@ -15,20 +10,27 @@ import {
   allowedSaleTransitions,
   LISTING_STATUS,
   labelOf,
-  SALE_STATUS,
 } from "@/lib/dashboard/status-labels";
 import SaleStatusMenu from "./SaleStatusMenu";
+import {
+  changeSaleStatusAction,
+  deletePropertyAction,
+  submitPropertyAction,
+} from "@/app/dashboard/penjual/properti/actions";
 
 /**
  * Aksi per baris properti: Ubah, Ubah status, dan menu tambahan (kirim
  * verifikasi / hapus).
  *
- * - "Ubah status" hanya menampilkan transisi yang sah (SRS §6.8).
+ * - "Ubah" membuka form ubah listing; "Ubah status" hanya menampilkan
+ *   transisi yang sah (SRS §6.8). Keduanya ditumpuk vertikal (Ubah di atas,
+ *   Ubah status di bawah) supaya kolom Aksi tetap sempit dan mudah dipindai
+ *   dari atas ke bawah. Hanya ada satu "Ubah status" yang benar-benar
+ *   menyimpan; tidak ada lagi tombol pratinjau duplikat.
  * - "Kirim untuk verifikasi" tersedia untuk DRAFT, REJECTED, dan HIDDEN.
  * - "Hapus" memakai dialog konfirmasi.
- * - Penyimpanan belum aktif: setiap aksi dibuka dengan konfirmasi (bila
- *   mengubah keadaan) lalu memberi tahu bahwa perubahan belum tercatat —
- *   tidak pernah menampilkan "berhasil" palsu.
+ * - Setiap perubahan dijalankan oleh Server Action, divalidasi ulang di
+ *   backend, lalu daftar dimuat ulang dari database.
  */
 export default function PropertyRowActions({ property }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -60,38 +62,72 @@ export default function PropertyRowActions({ property }) {
   }, [menuOpen]);
 
   const canSubmit = ["DRAFT", "REJECTED", "HIDDEN"].includes(property.listingStatus);
+  const canChangeSaleStatus = property.listingStatus === "VERIFIED";
+
+  async function changeStatus(next) {
+    setBusy(true);
+    try {
+      const result = await changeSaleStatusAction(property.id, next);
+      if (!result.ok) throw new Error(result.formError || "Status properti gagal diperbarui.");
+      toast.push("Status ketersediaan berhasil diperbarui.", "success");
+      router.refresh();
+    } catch (error) {
+      toast.push(error.message || "Status properti gagal diperbarui.", "danger");
+    } finally { setBusy(false); }
+  }
+
+  async function submitForVerification() {
+    setBusy(true);
+    try {
+      const result = await submitPropertyAction(property.id);
+      if (!result.ok) throw new Error(result.formError || "Listing gagal dikirim.");
+      setSubmitOpen(false);
+      toast.push("Listing berhasil dikirim untuk verifikasi.", "success");
+      router.refresh();
+    } catch (error) {
+      toast.push(error.message || "Listing gagal dikirim.", "danger");
+    } finally { setBusy(false); }
+  }
+
+  async function removeProperty() {
+    setBusy(true);
+    try {
+      const result = await deletePropertyAction(property.id);
+      if (!result.ok) throw new Error(result.formError || "Listing gagal dihapus.");
+      setDeleteOpen(false);
+      toast.push("Listing berhasil dihapus.", "success");
+      router.refresh();
+    } catch (error) {
+      toast.push(error.message || "Listing gagal dihapus.", "danger");
+    } finally { setBusy(false); }
+  }
 
   return (
-    <div className="flex items-center justify-end gap-1">
-      <ActionButton
-        as="link"
-        href={`/dashboard/penjual/properti/${property.id}/ubah`}
-        variant="ghost"
-        size="sm"
-        className="px-2"
-      >
-        Ubah
-      </ActionButton>
+    <div className="flex items-start justify-end gap-1">
+      {/*
+        Dua aksi utama ditumpuk vertikal (Ubah di atas, Ubah status di bawah)
+        agar kolom Aksi tetap sempit dan mudah dipindai mata dari atas ke bawah.
+        Tombol menu "⋯" diletakkan sejajar dengan baris pertama.
+      */}
+      <div className="flex min-w-0 flex-col items-stretch gap-1">
+        <ActionButton
+          as="link"
+          href={`/dashboard/penjual/properti/${property.id}/ubah`}
+          variant="outline"
+          size="sm"
+          className="!h-7 w-full !justify-center !px-2 !text-[11.5px] whitespace-nowrap"
+        >
+          Ubah
+        </ActionButton>
 
-      <SaleStatusMenu
-        property={property}
-        options={transitionsFor(property)}
-        triggerLabel="Ubah status"
-        onSave={async (next) => {
-          setBusy(true);
-          const response = await changeSaleStatusAction(property.id, next);
-          setBusy(false);
-          if (!response.ok) {
-            toast.push(response.formError ?? "Status gagal disimpan.", "danger");
-            return;
-          }
-          toast.push(
-            `Status "${property.title}" kini ${labelOf(SALE_STATUS, next)}.`,
-            "success",
-          );
-          router.refresh();
-        }}
-      />
+        <SaleStatusMenu
+          property={property}
+          options={canChangeSaleStatus ? transitionsFor(property) : []}
+          triggerLabel="Ubah status"
+          buttonClassName="flex w-full justify-center"
+          onSave={changeStatus}
+        />
+      </div>
 
       <div className="relative" ref={containerRef}>
         <button
@@ -99,7 +135,7 @@ export default function PropertyRowActions({ property }) {
           onClick={() => setMenuOpen((open) => !open)}
           aria-expanded={menuOpen}
           aria-haspopup="menu"
-          className="flex h-9 w-8 items-center justify-center rounded-dash text-ag-slate-muted hover:bg-ag-surface-low hover:text-ag-slate"
+          className="flex h-7 w-6 items-center justify-center rounded-dash text-ag-slate-muted hover:bg-ag-surface-low hover:text-ag-slate"
         >
           <span aria-hidden="true">⋯</span>
           <span className="sr-only">Aksi lain untuk {property.title}</span>
@@ -156,20 +192,8 @@ export default function PropertyRowActions({ property }) {
             <ActionButton
               variant="primary"
               size="md"
-              pending={busy}
-              pendingLabel="Mengirim…"
-              onClick={async () => {
-                setBusy(true);
-                const response = await submitPropertyAction(property.id);
-                setBusy(false);
-                setSubmitOpen(false);
-                if (!response.ok) {
-                  toast.push(response.formError ?? "Gagal mengirim verifikasi.", "danger");
-                  return;
-                }
-                toast.push(`"${property.title}" dikirim untuk verifikasi admin.`, "success");
-                router.refresh();
-              }}
+              onClick={submitForVerification}
+              disabled={busy}
             >
               Kirim untuk verifikasi
             </ActionButton>
@@ -198,20 +222,8 @@ export default function PropertyRowActions({ property }) {
             <ActionButton
               variant="danger"
               size="md"
-              pending={busy}
-              pendingLabel="Menghapus…"
-              onClick={async () => {
-                setBusy(true);
-                const response = await deletePropertyAction(property.id);
-                setBusy(false);
-                setDeleteOpen(false);
-                if (!response.ok) {
-                  toast.push(response.formError ?? "Gagal menghapus listing.", "danger");
-                  return;
-                }
-                toast.push(`"${property.title}" dihapus.`, "success");
-                router.refresh();
-              }}
+              onClick={removeProperty}
+              disabled={busy}
             >
               Hapus listing
             </ActionButton>

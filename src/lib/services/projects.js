@@ -16,7 +16,6 @@ function serializeProject(project, propertyCount = undefined) {
     address: project.address,
     latitude: project.latitude === null ? null : Number(project.latitude),
     longitude: project.longitude === null ? null : Number(project.longitude),
-    coverImagePath: project.coverImagePath ?? "",
     coverImageUrl: project.coverImagePath ? publicImageUrl(project.coverImagePath) : null,
     isActive: project.isActive,
     ...(propertyCount === undefined ? {} : { propertyCount }),
@@ -135,42 +134,4 @@ export async function updateProject(projectId, input) {
     },
     select: { id: true, slug: true, name: true, isActive: true },
   });
-}
-
-/**
- * Admin: hapus proyek.
- *
- * Proyek yang masih memiliki listing tidak boleh dihapus agar data properti
- * dan riwayat pengajuan tidak ikut hilang. Nonaktifkan proyek tersebut bila
- * tujuannya hanya menyembunyikan dari publik.
- */
-export async function deleteProject(projectId) {
-  const db = getDb();
-  const existing = await db.project.findUnique({
-    where: { id: projectId },
-    select: { id: true, _count: { select: { properties: true } } },
-  });
-  if (!existing) {
-    throw new AppError(ERROR_CODES.NOT_FOUND, "Proyek tidak ditemukan.", { status: 404 });
-  }
-  if (existing._count.properties > 0) {
-    throw new AppError(
-      ERROR_CODES.CONFLICT,
-      `Proyek masih memiliki ${existing._count.properties} listing. Pindahkan atau hapus listing tersebut, atau nonaktifkan proyek.`,
-      { status: 409 },
-    );
-  }
-
-  try {
-    await db.project.delete({ where: { id: projectId } });
-  } catch (error) {
-    if (error?.code === "P2003" || error?.code === "P2014") {
-      throw new AppError(
-        ERROR_CODES.CONFLICT,
-        "Proyek masih terhubung dengan data lain sehingga tidak bisa dihapus. Nonaktifkan proyek sebagai gantinya.",
-        { status: 409 },
-      );
-    }
-    throw error;
-  }
 }

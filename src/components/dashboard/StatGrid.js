@@ -13,8 +13,6 @@ export default function StatGrid({ summary, upcomingVisitLabel }) {
       value: formatNumber(summary.totalProperties),
       unit: "properti",
       footnote: "Seluruh listing milik Anda, semua status.",
-      icon: "Total",
-      tone: "forest",
     },
     {
       label: "Menunggu Verifikasi",
@@ -24,16 +22,12 @@ export default function StatGrid({ summary, upcomingVisitLabel }) {
         summary.pendingVerification > 0
           ? "Belum tampil di katalog sampai admin menyetujui."
           : "Tidak ada listing yang menunggu admin.",
-      icon: "Antre",
-      tone: "warning",
     },
     {
       label: "Pengajuan Aktif",
       value: formatNumber(summary.activeInquiries),
       unit: "pengajuan",
       footnote: upcomingVisitLabel,
-      icon: "Masuk",
-      tone: "info",
     },
     {
       label: "Properti Terjual",
@@ -43,8 +37,6 @@ export default function StatGrid({ summary, upcomingVisitLabel }) {
         summary.soldProperties > 0
           ? `Nilai tercatat ${formatRupiahShort(summary.soldValue)}.`
           : "Belum ada unit terjual.",
-      icon: "Laku",
-      tone: "neutral",
     },
   ];
 

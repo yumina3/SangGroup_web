@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 /**
  * Satu-satunya footer untuk role pengguna.
  *
@@ -8,6 +6,8 @@ import Link from "next/link";
  * empat kolom di atas krem, lalu bar bawah dengan hak cipta, plus tombol
  * WhatsApp mengambang.
  */
+
+import Link from "next/link";
 
 const FOOTER_COLUMNS = [
   {
@@ -40,8 +40,8 @@ export default function FooterSite() {
           {/* Kolom 1: identitas */}
           <div>
             <Link href="/" className="inline-flex items-baseline leading-none">
-              <span className="font-serif text-2xl font-bold italic text-white">Sang</span>
-              <span className="mx-1.5 font-serif text-2xl font-bold italic text-[#C5A059]">
+              <span className="font-luxury text-2xl font-bold italic text-white">Sang</span>
+              <span className="mx-1.5 font-luxury text-2xl font-bold italic text-[#C5A059]">
                 Group
               </span>
             </Link>

@@ -7,23 +7,16 @@ import { BERITA_FILTERS, BERITA_ITEMS } from "@/lib/site/berita";
 /**
  * Section 2 halaman Berita: grid berita dengan filter kategori.
  *
- * Daftar artikel dikirim server (database) sebagai prop. Filter tetap disimpan
- * di state lokal dan mencocokkan nama kategori maupun nama proyek agar chip
- * "Sang Dipa", "Sang Wira", dan "Sang Naya" tetap bekerja (PRD FR-PUB-04).
+ * Filter disimpan di state lokal. Saat data asli tersedia, filter sebaiknya
+ * dipindah ke query string agar bisa dibagikan (PRD FR-PUB-04).
  */
-export default function BeritaList({ items = BERITA_ITEMS }) {
+export default function BeritaList() {
   const [active, setActive] = useState(BERITA_FILTERS[0]);
 
-  const filtered =
+  const items =
     active === BERITA_FILTERS[0]
-      ? items
-      : items.filter((item) => {
-          const project = item.projectName?.toLowerCase() ?? "";
-          return (
-            item.category === active ||
-            project.includes(active.toLowerCase())
-          );
-        });
+      ? BERITA_ITEMS
+      : BERITA_ITEMS.filter((item) => item.category === active);
 
   return (
     <section className="w-full bg-[#f5f5f2] px-6 py-20 lg:px-16">
@@ -58,7 +51,7 @@ export default function BeritaList({ items = BERITA_ITEMS }) {
           })}
         </div>
 
-        {filtered.length === 0 ? (
+        {items.length === 0 ? (
           <div className="mt-10 rounded-xl border border-gray-200 bg-white px-6 py-14 text-center">
             <p className="font-sans text-[13px] text-gray-500">
               Belum ada berita pada kategori ini.
@@ -73,7 +66,7 @@ export default function BeritaList({ items = BERITA_ITEMS }) {
           </div>
         ) : (
           <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((item) => (
+            {items.map((item) => (
               <li key={item.id}>
                 <article className="flex h-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -10,6 +10,7 @@ const VERIFICATION_LABEL = {
   pending: { text: "Menunggu", className: "bg-amber-50 text-amber-800" },
   approved: { text: "Disetujui", className: "bg-emerald-50 text-emerald-700" },
   rejected: { text: "Ditolak", className: "bg-red-50 text-red-700" },
+  hidden: { text: "Disembunyikan", className: "bg-slate-100 text-slate-700" },
 };
 
 const BUSINESS_LABEL = {
@@ -61,6 +62,7 @@ export default async function AdminPropertiesPage({ searchParams }) {
             <option value="pending">Menunggu</option>
             <option value="approved">Disetujui</option>
             <option value="rejected">Ditolak</option>
+            <option value="hidden">Disembunyikan</option>
           </select>
         </label>
 

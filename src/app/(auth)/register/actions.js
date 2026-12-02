@@ -2,21 +2,23 @@
 
 import { redirect } from "next/navigation";
 
-import { clientMeta } from "@/lib/auth/current-user";
-import { consume, RATE_LIMITS } from "@/lib/auth/rate-limit";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { consumeShared, resetShared, RATE_LIMITS } from "@/lib/auth/rate-limit";
+import { upsertBuyerProfile } from "@/lib/auth/profile";
+import { createSessionForProfile } from "@/lib/auth/session";
+import { signUpAccount } from "@/lib/auth/supabase-server";
+import { logAuth } from "@/lib/logging/logger";
 import {
-  formDataToObject,
   registerBuyerSchema,
+  formDataToObject,
   toFieldErrors,
 } from "@/lib/validators/auth";
 
 /**
- * Registrasi pembeli memakai Supabase Auth (FR-20, FR-21).
+ * Registrasi pembeli.
  *
- * Peran tidak dikirim dari form; trigger `handle_new_user` membuat profil
- * dengan role buyer. Bila konfirmasi email aktif di Supabase, sesi belum
- * terbentuk dan pengguna diminta memeriksa email.
+ * Supabase Auth membuat kredensial; tabel profiles menyimpan identitas dan
+ * role `buyer`. Bila konfirmasi email aktif di Supabase, pengguna diarahkan ke
+ * login dengan pesan untuk membuka email sebelum sesi dibuat.
  */
 export async function registerAction(_prevState, formData) {
   const raw = formDataToObject(formData, [
@@ -27,64 +29,95 @@ export async function registerAction(_prevState, formData) {
     "confirmPassword",
   ]);
   const parsed = registerBuyerSchema.safeParse(raw);
+
   if (!parsed.success) {
-    return { ok: false, formError: null, fieldErrors: toFieldErrors(parsed.error) };
+    return {
+      ok: false,
+      formError: null,
+      fieldErrors: toFieldErrors(parsed.error),
+      switchPortal: null,
+    };
   }
 
-  const meta = await clientMeta();
-  const limit = consume(`register:${meta.ipAddress ?? "unknown"}`, RATE_LIMITS.register);
+  const { fullName, email, phone, password } = parsed.data;
+  const rateKey = `register:${email}`;
+  const limit = await consumeShared(rateKey, RATE_LIMITS.register);
   if (!limit.ok) {
     return {
       ok: false,
-      formError: "Terlalu banyak pendaftaran dari jaringan ini. Coba lagi nanti.",
+      formError: `Terlalu banyak pendaftaran. Coba lagi dalam ${limit.retryAfterSeconds} detik.`,
       fieldErrors: {},
+      switchPortal: null,
     };
   }
 
-  let supabase;
-  try {
-    supabase = await createSupabaseServerClient();
-  } catch {
+  const signUp = await signUpAccount({ email, password, fullName, phone });
+  if (!signUp.ok) {
+    return {
+      ok: false,
+      formError: signUp.message,
+      fieldErrors: {},
+      switchPortal: null,
+    };
+  }
+
+  // Supabase mengembalikan user tanpa identities untuk email yang sudah ada
+  // (agar tidak membocorkan status pendaftaran). Perlakukan sebagai email
+  // terdaftar tanpa menyebut detail akun.
+  if (Array.isArray(signUp.user.identities) && signUp.user.identities.length === 0) {
+    return {
+      ok: false,
+      formError: "Email sudah terdaftar. Silakan masuk atau gunakan email lain.",
+      fieldErrors: {},
+      switchPortal: null,
+    };
+  }
+
+  const profileResult = await upsertBuyerProfile({
+    id: signUp.user.id,
+    fullName,
+    phone,
+  });
+
+  if (!profileResult.ok) {
+    logAuth("register_profile_failed", {
+      userId: signUp.user.id,
+      code: profileResult.code,
+    });
+
     return {
       ok: false,
       formError:
-        "Supabase belum dikonfigurasi. Isi NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY di .env.",
+        profileResult.code === "email_taken"
+          ? "Email sudah terdaftar. Silakan masuk atau gunakan email lain."
+          : profileResult.code === "db_not_configured"
+            ? "Database profil belum tersambung. Hubungi admin Sang Group."
+            : "Akun dibuat, tetapi profil gagal disimpan. Hubungi admin Sang Group.",
       fieldErrors: {},
+      switchPortal: null,
     };
   }
 
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      data: {
-        full_name: parsed.data.fullName,
-        phone: parsed.data.phone,
-      },
-    },
+  await resetShared(rateKey);
+  logAuth("register_success", {
+    userId: profileResult.profile.id,
+    role: profileResult.profile.role,
   });
 
-  if (error) {
-    const message = error.message.toLowerCase();
-    if (message.includes("already") || message.includes("registered")) {
-      return {
-        ok: false,
-        formError: "Email sudah terdaftar. Silakan masuk.",
-        fieldErrors: { email: "Email sudah terdaftar" },
-      };
+  if (signUp.session) {
+    try {
+      await createSessionForProfile(profileResult.profile, { remember: false });
+    } catch (error) {
+      logAuth("session_write_failed", {
+        userId: profileResult.profile.id,
+        role: profileResult.profile.role,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      redirect("/login?registered=1", "push");
     }
-    return { ok: false, formError: error.message, fieldErrors: {} };
+
+    redirect("/dashboard/pembeli", "push");
   }
 
-  if (!data.session) {
-    return {
-      ok: true,
-      formError: null,
-      fieldErrors: {},
-      success:
-        "Pendaftaran berhasil. Periksa email untuk konfirmasi, lalu masuk ke akun Anda.",
-    };
-  }
-
-  redirect("/akun");
+  redirect("/login?registered=1&confirm=1", "push");
 }

@@ -45,7 +45,10 @@ const MAX_ATTEMPTS = 5;
 function requireEnv(name) {
   const value = process.env[name];
   if (!value) {
-    logger.fatal({ event: "worker.env_missing", name }, `Variabel ${name} belum diisi`);
+    logger.fatal(
+      { event: "worker.env_missing", name },
+      `Variabel ${name} belum diisi`,
+    );
     process.exit(1);
   }
   return value;
@@ -54,7 +57,10 @@ function requireEnv(name) {
 const databaseUrl = requireEnv("DATABASE_URL");
 const redisUrl = requireEnv("REDIS_URL");
 
-if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
+if (
+  !process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
+  !process.env.VAPID_PRIVATE_KEY
+) {
   logger.fatal(
     { event: "worker.vapid_missing" },
     "NEXT_PUBLIC_VAPID_PUBLIC_KEY dan VAPID_PRIVATE_KEY wajib diisi",
@@ -89,7 +95,10 @@ async function deliver(job) {
   });
 
   if (!notification) {
-    logger.warn({ event: "worker.notification_missing", notificationId }, "Notifikasi tidak ada");
+    logger.warn(
+      { event: "worker.notification_missing", notificationId },
+      "Notifikasi tidak ada",
+    );
     return { skipped: "missing" };
   }
   if (notification.status !== "pending") {
@@ -111,7 +120,11 @@ async function deliver(job) {
       },
     });
     logger.info(
-      { event: "worker.skipped", notificationId: notification.id, reason: "no_subscription" },
+      {
+        event: "worker.skipped",
+        notificationId: notification.id,
+        reason: "no_subscription",
+      },
       "Tidak ada subscription aktif",
     );
     return { skipped: "no_subscription" };
@@ -153,7 +166,11 @@ async function deliver(job) {
           data: { revokedAt: new Date() },
         });
         logger.warn(
-          { event: "worker.subscription_revoked", subscriptionId: subscription.id, statusCode },
+          {
+            event: "worker.subscription_revoked",
+            subscriptionId: subscription.id,
+            statusCode,
+          },
           "Subscription tidak valid, dicabut",
         );
       } else {
@@ -253,7 +270,10 @@ worker.on("failed", async (job, error) => {
     await prisma.notification
       .update({
         where: { id: job.data.notificationId },
-        data: { status: "failed", lastError: String(error?.message ?? "gagal").slice(0, 300) },
+        data: {
+          status: "failed",
+          lastError: String(error?.message ?? "gagal").slice(0, 300),
+        },
       })
       .catch(() => {});
   }
@@ -265,12 +285,16 @@ worker.on("error", (error) => {
 
 /**
  * Sapu notifikasi PENDING yang belum masuk antrean (mis. Redis sempat mati)
- * dan bersihkan sesi kedaluwarsa.
+ * Sesi dikelola oleh Supabase Auth; worker tidak menghapus sesi aplikasi.
  */
 async function sweep() {
   const threshold = new Date(Date.now() - 60_000);
   const pending = await prisma.notification.findMany({
-    where: { status: "pending", createdAt: { lt: threshold }, attempts: { lt: MAX_ATTEMPTS } },
+    where: {
+      status: "pending",
+      createdAt: { lt: threshold },
+      attempts: { lt: MAX_ATTEMPTS },
+    },
     orderBy: { createdAt: "asc" },
     take: 50,
     select: { id: true },
@@ -284,15 +308,10 @@ async function sweep() {
     );
   }
 
-  const cleaned = await prisma.session.deleteMany({
-    where: { expiresAt: { lt: new Date() } },
-  });
-
   logger.info(
     {
       event: "worker.sweep",
       requeued: pending.length,
-      expiredSessionsDeleted: cleaned.count,
     },
     "Sweep selesai",
   );
@@ -300,7 +319,10 @@ async function sweep() {
 
 const sweepTimer = setInterval(() => {
   sweep().catch((error) => {
-    logger.error({ event: "worker.sweep_failed", err: error?.message }, "Sweep gagal");
+    logger.error(
+      { event: "worker.sweep_failed", err: error?.message },
+      "Sweep gagal",
+    );
   });
 }, SWEEP_INTERVAL_MS);
 
@@ -311,7 +333,10 @@ logger.info(
 
 // Jalankan sweep pertama segera setelah start.
 sweep().catch((error) => {
-  logger.warn({ event: "worker.sweep_initial_failed", err: error?.message }, "Sweep awal gagal");
+  logger.warn(
+    { event: "worker.sweep_initial_failed", err: error?.message },
+    "Sweep awal gagal",
+  );
 });
 
 let shuttingDown = false;

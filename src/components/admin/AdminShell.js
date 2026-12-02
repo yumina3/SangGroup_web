@@ -27,7 +27,7 @@ import { ADMIN_NAV_GROUPS, ADMIN_NAV_STATUS } from "./admin-nav";
 export default function AdminShell({ profile, logoutAction, children }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   return (
-    <div className="ag-scope min-h-dvh bg-ag-surface-low font-sans text-ag-slate">
+    <div className="ag-scope min-h-dvh bg-ag-sidebar font-sans text-ag-slate">
       <a
         href="#admin-main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ag-forest focus:shadow-lg"
@@ -35,47 +35,46 @@ export default function AdminShell({ profile, logoutAction, children }) {
         Lompat ke konten utama
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[240px] lg:block">
-        <AdminSidebar profile={profile} logoutAction={logoutAction} />
-      </aside>
+      <div className="flex min-h-dvh w-full flex-col bg-ag-sidebar lg:flex-row lg:gap-2 lg:p-3 xl:p-3.5">
+        <aside className="hidden w-[256px] shrink-0 lg:block">
+          <div className="sticky top-3 flex h-[calc(100dvh-1.5rem)] flex-col">
+            <AdminSidebar logoutAction={logoutAction} />
+          </div>
+        </aside>
 
-      <AdminDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        profile={profile}
-        logoutAction={logoutAction}
-      />
-
-      <div className="lg:pl-[240px]">
-        <AdminTopbar
-          profile={profile}
+        <AdminDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
           logoutAction={logoutAction}
-          menuOpen={drawerOpen}
-          onToggleMenu={() => setDrawerOpen((value) => !value)}
         />
 
-        <main
-          id="admin-main"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-[1440px] px-4 py-6 outline-none md:px-6 md:py-8"
-        >
-          {children}
-        </main>
+        <div className="flex min-h-0 flex-1 flex-col bg-white lg:rounded-t-[26px] lg:shadow-xl">
+          <AdminTopbar
+            profile={profile}
+            logoutAction={logoutAction}
+            menuOpen={drawerOpen}
+            onToggleMenu={() => setDrawerOpen((value) => !value)}
+          />
+
+          <main
+            id="admin-main"
+            tabIndex={-1}
+            className="w-full flex-1 px-4 py-6 outline-none md:px-8 md:py-8"
+          >
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );
 }
 
-/** Sidebar desktop: merek, menu, identitas admin, dan versi sistem. */
-function AdminSidebar({ profile, logoutAction, onNavigate }) {
+/** Sidebar desktop: merek, menu, dan versi sistem. */
+function AdminSidebar({ logoutAction, onNavigate }) {
   return (
     <div className="flex h-full flex-col bg-ag-sidebar text-white">
       <SidebarBrand onNavigate={onNavigate} />
-      <SidebarContent
-        profile={profile}
-        logoutAction={logoutAction}
-        onNavigate={onNavigate}
-      />
+      <SidebarContent logoutAction={logoutAction} onNavigate={onNavigate} />
     </div>
   );
 }
@@ -121,7 +120,7 @@ function SidebarBrand({ onNavigate, compact = false }) {
   );
 }
 
-function SidebarContent({ profile, logoutAction, onNavigate }) {
+function SidebarContent({ logoutAction, onNavigate }) {
   return (
     <>
       <div className="ag-sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-2">
@@ -129,21 +128,6 @@ function SidebarContent({ profile, logoutAction, onNavigate }) {
       </div>
 
       <div className="shrink-0 border-t border-white/10 px-3 py-3">
-        <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
-          <AgentAvatar
-            agent={{ name: profile.fullName, avatarUrl: null }}
-            size={30}
-          />
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate text-[12.5px] font-semibold text-white">
-              {profile.fullName}
-            </span>
-            <span className="block truncate text-[10.5px] text-ag-gold-light">
-              Administrator
-            </span>
-          </span>
-        </div>
-
         <Link
           href="/"
           onClick={onNavigate}
@@ -199,7 +183,10 @@ function SidebarNav({ onNavigate }) {
             {group.items.map((item) => {
               const Icon = item.icon;
               const ready = item.status === ADMIN_NAV_STATUS.ready;
-              const active = ready && item.href ? isActiveHref(item.href, pathname, hash) : false;
+              const active =
+                ready && item.href
+                  ? isActiveHref(item.href, pathname, hash)
+                  : false;
 
               return (
                 <li key={item.label}>
@@ -210,22 +197,29 @@ function SidebarNav({ onNavigate }) {
                       onNavigate={() => {
                         // Tautan anchor tidak memicu navigasi Next; sorotan
                         // menu harus diperbarui manual.
-                        const next = typeof window === "undefined" ? "" : window.location.hash;
+                        const next =
+                          typeof window === "undefined"
+                            ? ""
+                            : window.location.hash;
                         window.dispatchEvent(
                           new CustomEvent("admin-nav-hash", { detail: next }),
                         );
                       }}
                       aria-current={active ? "page" : undefined}
                       className={[
-                        "flex min-h-9 items-center gap-2.5 rounded-lg border-l-[3px] py-2 pl-2.5 pr-2.5 text-[13px] leading-5 no-underline transition-colors",
+                        "flex min-h-9 items-center gap-2.5 rounded-lg py-2 pl-2.5 pr-2.5 text-[13px] leading-5 no-underline transition-colors",
                         active
-                          ? "border-ag-gold-base bg-white/15 font-semibold text-white"
-                          : "border-transparent font-medium text-white/70 hover:bg-white/10 hover:text-white",
+                          ? "bg-white font-semibold text-ag-forest shadow-sm"
+                          : "font-medium text-white/70 hover:bg-white/10 hover:text-white",
                       ].join(" ")}
                     >
                       <Icon
                         size={18}
-                        className={active ? "shrink-0 text-ag-gold-light" : "shrink-0 text-white/60"}
+                        className={
+                          active
+                            ? "shrink-0 text-ag-forest"
+                            : "shrink-0 text-white/60"
+                        }
                       />
                       <span className="flex-1 truncate">{item.label}</span>
                     </Link>
@@ -233,7 +227,7 @@ function SidebarNav({ onNavigate }) {
                     <span
                       aria-disabled="true"
                       title="Belum termasuk rilis ini"
-                      className="flex min-h-9 cursor-default items-center gap-2.5 rounded-lg border-l-[3px] border-transparent py-2 pl-2.5 pr-2.5 text-[13px] leading-5 text-white/45"
+                      className="flex min-h-9 cursor-default items-center gap-2.5 rounded-lg py-2 pl-2.5 pr-2.5 text-[13px] leading-5 text-white/45"
                     >
                       <Icon size={18} className="shrink-0" />
                       <span className="flex-1 truncate">{item.label}</span>
@@ -280,7 +274,8 @@ function isActiveHref(href, pathname, hash) {
   const [hrefPath, hrefHash] = href.split("#");
   const currentHash = (hash ?? "").replace(/^#/, "");
   if (hrefHash) return pathname === hrefPath && hrefHash === currentHash;
-  if (hrefPath === "/dashboard/admin") return pathname === hrefPath && currentHash === "";
+  if (hrefPath === "/dashboard/admin")
+    return pathname === hrefPath && currentHash === "";
   return pathname === hrefPath || pathname.startsWith(`${hrefPath}/`);
 }
 
@@ -291,7 +286,7 @@ function AdminTopbar({ profile, logoutAction, menuOpen, onToggleMenu }) {
   return (
     <header
       id="admin-topbar"
-      className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-ag-line bg-white px-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] md:gap-4 md:px-6"
+      className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-ag-line bg-white px-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] md:gap-4 md:px-6 lg:static lg:rounded-t-[26px]"
     >
       <button
         type="button"
@@ -323,25 +318,25 @@ function AdminTopbar({ profile, logoutAction, menuOpen, onToggleMenu }) {
             type="search"
             defaultValue={searchQuery}
             placeholder="Cari properti atau agen di antrean..."
-            className="h-10 w-full rounded-lg border border-transparent bg-ag-surface-low pl-10 pr-3 text-[13px] text-ag-slate placeholder:text-ag-slate-muted transition-colors focus:border-ag-gold-base focus:bg-white focus:outline-none"
+            className="h-10 w-full rounded-full border border-ag-line bg-ag-surface-low pl-10 pr-3 text-[13px] text-ag-slate placeholder:text-ag-slate-muted transition-colors focus:border-ag-gold-base focus:bg-white focus:outline-none"
           />
         </div>
       </form>
 
-      <div className="flex flex-1 items-center justify-end gap-2 md:flex-none md:gap-3">
+      <div className="ml-auto flex shrink-0 items-center gap-2 md:gap-3">
         <a
           href="/dashboard/admin#antrean-verifikasi"
-          aria-label="3 listing menunggu verifikasi"
+          aria-label="Buka antrean verifikasi"
+          title="Antrean verifikasi"
           className="relative flex h-10 w-10 items-center justify-center rounded-lg text-ag-slate-secondary transition-colors hover:bg-ag-surface-low hover:text-ag-forest"
         >
           <IconBell size={20} />
-          <span
-            aria-hidden="true"
-            className="absolute right-2 top-2 h-2 w-2 rounded-full bg-ag-booked ring-2 ring-white"
-          />
         </a>
 
-        <span aria-hidden="true" className="mx-1 hidden h-8 w-px bg-ag-line sm:block" />
+        <span
+          aria-hidden="true"
+          className="mx-1 hidden h-8 w-px bg-ag-line sm:block"
+        />
 
         <ProfileMenu profile={profile} logoutAction={logoutAction} />
       </div>
@@ -357,7 +352,10 @@ function ProfileMenu({ profile, logoutAction }) {
     if (!open) return undefined;
 
     function handlePointer(event) {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target)
+      ) {
         setOpen(false);
       }
     }
@@ -386,16 +384,21 @@ function ProfileMenu({ profile, logoutAction }) {
         className="flex items-center gap-2.5 rounded-lg px-1 py-1 text-left transition-colors hover:bg-ag-surface-low"
       >
         <AgentAvatar
-          agent={{ name: profile.fullName, avatarUrl: null }}
+          agent={{ name: profile.fullName, avatarUrl: profile.avatarUrl ?? null }}
           size={32}
         />
         <span className="hidden flex-col leading-tight sm:flex">
           <span className="max-w-[160px] truncate text-[12.5px] font-bold text-ag-slate">
             {profile.fullName}
           </span>
-          <span className="text-[10.5px] text-ag-slate-muted">Administrator</span>
+          <span className="text-[10.5px] text-ag-slate-muted">
+            Administrator
+          </span>
         </span>
-        <IconChevronDown size={16} className="hidden text-ag-slate-muted sm:block" />
+        <IconChevronDown
+          size={16}
+          className="hidden text-ag-slate-muted sm:block"
+        />
       </button>
 
       {open ? (
@@ -409,8 +412,12 @@ function ProfileMenu({ profile, logoutAction }) {
             <p className="truncate text-[13px] font-bold text-ag-slate">
               {profile.fullName}
             </p>
-            <p className="truncate text-[11.5px] text-ag-slate-muted">{profile.email}</p>
-            <p className="mt-1 text-[11px] text-ag-slate-muted">Administrator</p>
+            <p className="truncate text-[11.5px] text-ag-slate-muted">
+              {profile.email}
+            </p>
+            <p className="mt-1 text-[11px] text-ag-slate-muted">
+              Administrator
+            </p>
           </div>
 
           <Link
@@ -433,7 +440,10 @@ function ProfileMenu({ profile, logoutAction }) {
             Buka situs publik
           </Link>
 
-          <form action={logoutAction} className="mt-1 border-t border-slate-100 pt-1">
+          <form
+            action={logoutAction}
+            className="mt-1 border-t border-slate-100 pt-1"
+          >
             <button
               type="submit"
               role="menuitem"
@@ -449,7 +459,7 @@ function ProfileMenu({ profile, logoutAction }) {
   );
 }
 
-function AdminDrawer({ open, onClose, profile, logoutAction }) {
+function AdminDrawer({ open, onClose, logoutAction }) {
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -468,7 +478,7 @@ function AdminDrawer({ open, onClose, profile, logoutAction }) {
       if (event.key !== "Tab" || !panelRef.current) return;
 
       const focusable = panelRef.current.querySelectorAll(
-        'a[href], button:not([disabled])',
+        "a[href], button:not([disabled])",
       );
       if (focusable.length === 0) return;
 
@@ -492,7 +502,9 @@ function AdminDrawer({ open, onClose, profile, logoutAction }) {
   }, [open, onClose]);
 
   return (
-    <div className={`fixed inset-0 z-50 lg:hidden ${open ? "" : "pointer-events-none"}`}>
+    <div
+      className={`fixed inset-0 z-50 lg:hidden ${open ? "" : "pointer-events-none"}`}
+    >
       <div
         onClick={onClose}
         aria-hidden="true"
@@ -525,11 +537,7 @@ function AdminDrawer({ open, onClose, profile, logoutAction }) {
           </button>
         </div>
 
-        <SidebarContent
-          profile={profile}
-          logoutAction={logoutAction}
-          onNavigate={onClose}
-        />
+        <SidebarContent logoutAction={logoutAction} onNavigate={onClose} />
       </div>
     </div>
   );

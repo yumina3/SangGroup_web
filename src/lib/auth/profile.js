@@ -23,18 +23,22 @@ const PROFILE_SELECT = {
 };
 
 /** Bentuk profil yang dipakai halaman: tambah email dan status turunan. */
-function decorateProfile(profile, { email = null, agencyName = null } = {}) {
+function decorateProfile(
+  profile,
+  { email = null, agencyName = null, avatarPath = null } = {},
+) {
   if (!profile) return null;
 
   return {
     ...profile,
     email,
     agencyName,
+    avatarPath,
     // Agen nonaktif diperlakukan sebagai menunggu persetujuan admin. Skema
     // SRS hanya punya is_active, jadi status "pending" diturunkan di sini.
     status: profile.isActive
       ? "active"
-      : profile.role === "agent"
+      : profile.role === "seller"
         ? "pending"
         : "inactive",
   };
@@ -45,7 +49,8 @@ async function findAuthDetails(db, id) {
   const rows = await db.$queryRaw`
     SELECT
       u.email,
-      u.raw_user_meta_data->>'agency_name' AS "agencyName"
+      u.raw_user_meta_data->>'agency_name' AS "agencyName",
+      u.raw_user_meta_data->>'avatar_path' AS "avatarPath"
     FROM auth.users u
     WHERE u.id = ${id}::uuid
     LIMIT 1
@@ -162,12 +167,12 @@ export async function upsertAgentProfile({ id, fullName, phone }) {
   try {
     const profile = await getDb().profile.upsert({
       where: { id },
-      update: { fullName, phone, role: "agent" },
+      update: { fullName, phone, role: "seller" },
       create: {
         id,
         fullName,
         phone,
-        role: "agent",
+        role: "seller",
         isActive: false,
       },
       select: PROFILE_SELECT,

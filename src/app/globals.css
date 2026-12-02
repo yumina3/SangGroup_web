@@ -162,6 +162,13 @@
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
 
   /*
+   * Display serif khusus wordmark header dan judul hero situs publik. Memuat
+   * varian normal dan italic Playfair Display; kelas `font-luxury` tidak
+   * dipakai di tempat lain.
+   */
+  --font-luxury: var(--font-playfair), "Playfair Display", Georgia, serif;
+
+  /*
    * Alias serif diarahkan ke Plus Jakarta Sans: seluruh aplikasi memakai satu
    * keluarga font, sehingga kelas `font-serif` yang masih tersisa di halaman
    * tidak memunculkan typeface lain (mis. Georgia bawaan browser).
@@ -236,13 +243,13 @@ body {
 }
 
 .ag-nav-link[aria-current="page"] {
-  background-color: rgba(255, 255, 255, 0.15);
-  color: #fff !important;
+  background-color: #fff;
+  color: var(--ag-forest) !important;
   font-weight: 700;
 }
 
 .ag-nav-link[aria-current="page"] .ag-nav-icon {
-  color: var(--ag-gold-light) !important;
+  color: var(--ag-forest) !important;
 }
 
 .ag-nav-link[aria-current="page"] .ag-nav-indicator {

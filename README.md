@@ -1,151 +1,138 @@
-# SANG Group — Website Sistem Informasi Jual Beli Perumahan (GIS)
+# SANG Group — Aplikasi Web Terpadu
 
-Implementasi backend + sebagian UI untuk tugas UAS, mengikuti **SRS.md** dan
-**PRD.md**:
+Satu aplikasi **Next.js 16 (App Router)** yang menggabungkan:
 
-- Next.js 16 (App Router) + JavaScript
-- **Supabase**: Postgres, **Supabase Auth**, Supabase Storage
-- Prisma sebagai lapisan akses data server
-- RLS pada semua tabel bisnis
-- Web Push + background worker (kebutuhan Technical Requirements)
+- **Frontend web-main** — seluruh halaman publik, autentikasi, portal pembeli,
+  dashboard agen/penjual, dan admin (UI dipertahankan apa adanya).
+- **Backend** — schema Prisma + migrasi + seed, Supabase Auth (SSR), Route
+  Handler REST, service layer, RLS, Web Push, dan worker notifikasi.
 
-Dokumen acuan: [`SRS.md`](../SRS.md) dan [`PRD.md`](../PRD.md). Ringkasan
-arsitektur ada di [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), daftar
-endpoint di [`docs/API.md`](docs/API.md), skenario uji di
-[`docs/DEMO.md`](docs/DEMO.md), dan ERD di [`docs/ERD.md`](docs/ERD.md).
+Data operasional inti memakai `profiles`, `properties`, `property_images`,
+`property_inquiries`, `inquiry_updates`, `favorites`, `notifications`, dan
+`verification_logs`. Pesan umum dari formulir `/kontak` disimpan terpisah di
+`contact_messages`; pesan tersebut bukan pengajuan minat properti. Modul CRM
+lanjutan (Deals, Pesan agen, Tugas, Kontak CRM, Analitik dan Kinerja) berada di
+luar lingkup SRS dan tidak ditampilkan pada menu utama agen.
 
-## Kesesuaian dengan SRS
+---
 
-| Ketentuan | Implementasi |
-|---|---|
-| BR-03 / FR-20 | Login & registrasi memakai Supabase Auth (cookie via `@supabase/ssr`) |
-| FR-21 | Trigger `handle_new_user` membuat `profiles.id = auth.users.id` |
-| FR-22 / FR-41 | Role hanya diubah admin; trigger `protect_profile_fields` menolak perubahan dari klien |
-| §7 | Tabel `projects`, `property_categories`, `properties(slug)`, `property_images`, `favorites`, `property_inquiries`, `inquiry_updates`, `site_plans` |
-| BR-19 | Listing baru selalu `pending`; katalog publik hanya `approved` |
-| BR-22 | Perubahan harga/koordinat/proyek/kategori/alamat/foto pada listing approved mengembalikan ke `pending` |
-| FR-25–26 | Favorit dengan unique `(buyer_id, property_id)` |
-| FR-27–30 | Pengajuan dengan unique parsial satu pengajuan aktif per pembeli+listing |
-| §7 status | `tersedia/dipesan/terjual`, `pending/approved/rejected`, `menunggu/dihubungi/kunjungan_dijadwalkan/selesai/dibatalkan/ditolak` |
-| BR-07 / NF-08 | RLS aktif di semua tabel + pemeriksaan otorisasi di service layer |
-| BR-05 | Foto di Supabase Storage; tabel hanya menyimpan `storage_path` |
-| FR-42–43 | Rekap admin dihitung dengan `groupBy` dari database |
-| §8 | Seed: 6 listing (approved/pending/rejected; tersedia/dipesan/terjual) + 5 pengajuan variasi status |
+## 1. Prasyarat
 
-## Prasyarat
+- Node.js 22.16 LTS atau lebih baru (worker dan seed memakai berkas .mts).
+- PostgreSQL / Supabase project (Auth + Storage + Database).
+- Redis (untuk antrean notifikasi BullMQ). Bisa menjalankan
+  `docker compose up -d` memakai `docker-compose.yml` yang disediakan.
 
-- Node.js 22+ (diuji Node 24)
-- Proyek **Supabase** (Postgres + Auth + Storage)
-- Redis (untuk Web Push; aplikasi tetap jalan tanpa Redis, notifikasi tertahan `pending`)
-
-## Setup Supabase
-
-1. **Database** — Project Settings → Database → Connection string.
-   Salin **Direct connection** atau **Session pooler** ke `DATABASE_URL`
-   (wajib `?sslmode=require`).
-
-2. **Auth** — Authentication → Providers → Email aktif.
-   Untuk demo, matikan **Confirm email** agar registrasi langsung mendapat sesi.
-   (Jika dibiarkan aktif, UI menampilkan instruksi cek email.)
-
-3. **Storage** — Storage → New bucket `property-images`, set **Public**.
-   Foto katalog dibaca lewat public URL; berkas privat tidak disajikan.
-
-4. **Kunci API** — Project Settings → API:
-   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, dan
-   `SUPABASE_SERVICE_ROLE_KEY` (hanya server; jangan pernah pakai prefix `NEXT_PUBLIC_`).
-
-5. Salin `.env.example` → `.env` dan isi nilainya, termasuk Redis + VAPID.
-
-## Menjalankan
+## 2. Instalasi
 
 ```bash
 npm install
-npm run db:generate
-npm run db:migrate      # prisma migrate deploy (baseline SRS + RLS)
-npm run db:seed         # akun Auth + 3 proyek + 6 listing + 5 pengajuan
-npm run dev
+cp .env.example .env           # Windows: Copy-Item .env.example .env
 ```
 
-Terminal kedua untuk worker notifikasi:
+> **Penting:** gunakan nama file `.env`, bukan hanya `.env.local`. Next.js
+> `prisma7.config.ts` memuat `.env.local` dan `.env`. Gunakan `.env` agar
+> semua skrip CLI dan worker membaca variabel yang sama.
+
+Isi `.env` (lihat `.env.example` untuk daftar lengkap):
+
+| Variabel | Keterangan |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase Project Settings → API |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Server only** — untuk seed, admin, dan upload foto |
+| `DATABASE_URL` | Connection string transaction pooler untuk aplikasi |
+| `DIRECT_URL` | Direct/session pooler untuk Prisma migrate |
+| `SUPABASE_STORAGE_BUCKET` | Bucket foto properti (public) |
+| `REDIS_URL` | BullMQ dan shared rate limit; gunakan koneksi Redis TCP yang kompatibel, contoh lokal `redis://localhost:6379` |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push. Buat dengan `npx web-push generate-vapid-keys` |
+| `LOG_LEVEL` | `trace` … `error` (opsional, default `info`) |
+
+Jangan pernah menaruh `SUPABASE_SERVICE_ROLE_KEY` atau `DATABASE_URL` pada
+variabel berprefix `NEXT_PUBLIC_`.
+
+## 3. Migrasi, seed, dan menjalankan aplikasi
 
 ```bash
-npm run worker
+npm run db:generate     # regenerate Prisma Client (juga otomatis saat install)
+npm run db:migrate      # prisma migrate deploy
+npm run db:seed         # akun uji + proyek, kategori, listing, pengajuan, notifikasi
+
+npm run dev             # terminal 1: aplikasi di http://localhost:3000
+npm run worker          # terminal 2: konsumen antrean notifikasi/Web Push
 ```
 
-Buka `http://localhost:3000`.
+Tanpa Redis, aplikasi tetap bisa dibuka, tetapi notifikasi tidak akan dikirim.
+Session/DB yang belum dikonfigurasi membuat dashboard memakai data contoh
+kosong supaya UI tetap bisa dirender.
 
-## Akun demo (dibuat seed)
+### Akun uji (dari `prisma/seed.mts`)
 
-| Peran | Email | Kata sandi | Halaman |
-|---|---|---|---|
-| Admin | `admin@sanggroup.id` | `admin12345` | `/admin` |
-| Agen | `nadia.prameswari@sanggroup.id` | `penjual12345` | `/dashboard/penjual` |
-| Pembeli | `rani.hartono@gmail.com` | `pembeli12345` | `/akun` |
-| Pembeli | `arif.setyawan@gmail.com` | `pembeli12345` | `/akun` |
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@sanggroup.id` | `admin12345` |
+| Agen | `nadia.prameswari@sanggroup.id` | `penjual12345` |
+| Agen | `bima.santoso@sanggroup.id` | `penjual12345` |
+| Pembeli | `rani.hartono@gmail.com` | `pembeli12345` |
+| Pembeli | `arif.setyawan@gmail.com` | `pembeli12345` |
 
-Registrasi publik hanya untuk pembeli (`/register`). Akun agen/admin dibuat
-admin (FR-22) — sementara lewat seed atau `POST /api/admin/users`.
+Portal login: `/login` (pembeli), `/login-agen`, `/login-admin`.
 
-## Peta route
+## 4. Skrip penting
 
-| Route | Akses | Keterangan |
-|---|---|---|
-| `/` , `/sang-dipa`, dst. | publik | Situs marketing yang sudah ada |
-| `/register` | publik | Registrasi pembeli (Supabase Auth) |
-| `/penjual` | publik | Login agen/admin |
-| `/dashboard/penjual` | agen | Ringkasan listing & pengajuan |
-| `/dashboard/penjual/properti` | agen | CRUD listing + upload foto |
-| `/dashboard/penjual/pengajuan` | agen | Tindak lanjut pengajuan |
-| `/dashboard/penjual/pengaturan` | agen | Profil, kata sandi, Web Push |
-| `/admin` | admin | Rekap + verifikasi listing |
-| `/akun` | pembeli | Favorit, pengajuan, notifikasi |
-| `/api/*` | sesuai peran | Lihat `docs/API.md` |
-
-> Halaman katalog publik (`/properti`, `/properti/[slug]`, `/proyek/*`) dan
-> dashboard pembeli/agen versi SRS masih dikerjakan pada tahap frontend
-> berikutnya; API-nya sudah tersedia. Dashboard agen saat ini memakai adapter
-> data agar UI lama tetap berjalan.
-
-## Web Push
-
-1. `npx web-push generate-vapid-keys`, isi `NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
-   `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
-2. Jalankan Redis + `npm run worker`.
-3. Login → Pengaturan → Notifikasi → **Aktifkan notifikasi** → **Kirim uji**.
-4. Kejadian bisnis: pengajuan baru (notifikasi ke agen), perubahan status
-   pengajuan (notifikasi ke pembeli), hasil verifikasi listing (ke agen).
-
-Alur: transaksi bisnis → baris `notifications` (pending) → BullMQ → worker →
-Web Push → service worker.
-
-## RLS: bagaimana diuji
-
-Backend memakai Prisma dengan role Postgres (bypass RLS) dan tetap memeriksa
-kepemilikan di service. RLS menjadi lapisan kedua untuk akses langsung memakai
-anon key + JWT pengguna (Supabase REST/JS). Cara mengujinya ada di
-`docs/DEMO.md` (skenario 4).
-
-## Skrip
-
-| Skrip | Fungsi |
-|---|---|
-| `npm run dev` | Aplikasi Next.js |
-| `npm run build` / `start` | Build & produksi |
+| Perintah | Fungsi |
+| --- | --- |
+| `npm run dev` / `build` / `start` | Next.js |
 | `npm run lint` | ESLint |
-| `npm run db:generate` | Generate Prisma Client |
-| `npm run db:migrate` | Terapkan migrasi (baseline + RLS) |
-| `npm run db:seed` | Akun Auth + data demo SRS |
-| `npm run worker` | Worker Web Push |
-| `npm run notifications:requeue` | Masukkan ulang notifikasi pending |
-| `npm test` | Tes validasi & matriks transisi |
+| `npm test` | Tes validator & transisi status |
+| `npm run db:generate` | Generate Prisma Client (`prisma7.config.ts`) |
+| `npm run db:migrate` | Deploy migrasi baseline |
+| `npm run db:seed` | Seed data demo |
+| `npm run db:studio` | Prisma Studio |
+| `npm run worker` | Worker BullMQ notifikasi + Web Push |
+| `npm run notifications:requeue` | Antrikan ulang notifikasi pending |
 
-## Keterbatasan
+## 5. Peta fitur
 
-- Halaman katalog/proyek/detail SRS belum dibuat; API sudah siap.
-- Dashboard agen masih memakai adapter status lama (teks Indonesia) sampai
-  halaman SRS selesai.
-- Admin UI baru mencakup verifikasi + rekap; CRUD kategori/proyek/pengguna
-  tersedia lewat API (`/api/admin/*`).
-- RLS tidak membatasi Prisma (role privileged); lihat catatan di atas.
-- Rate limit login memakai memori proses (satu instance).
+### Halaman
+
+- **Publik**: beranda, profil proyek, katalog `/properti` dengan peta/filter,
+  detail `/properti/[slug]`, favorit, dan form pengajuan kunjungan/minat beli.
+- **Auth**: registrasi pembeli/agen, login 3 portal, lupa/status akun, logout.
+- **Pembeli** (`/dashboard/pembeli`): ringkasan, favorit, pengajuan gabungan,
+  pengaturan profil, dan notifikasi Web Push.
+- **Agen** (`/dashboard/penjual`): ringkasan, CRUD properti, foto Storage,
+  pengajuan masuk dan tindak lanjut, pengaturan profil, serta notifikasi.
+- **Admin** (`/dashboard/admin`): verifikasi dan moderasi listing, persetujuan
+  agen, kategori, proyek, pengguna, rekap, dan inbox pesan kontak.
+
+### API & data
+
+- Route Handler ada di `src/app/api/**` (properties, projects, categories,
+  inquiries, favorites, notifications, push, agent, admin, auth).
+- Autentikasi memakai `@supabase/ssr` dengan cookie; role aplikasi dibaca dari
+  tabel `profiles` (bukan dari metadata yang bisa diubah pengguna).
+- Akses lintas akun dicegah di service layer dan kebijakan RLS Supabase.
+- `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/ERD.md`, dan `docs/DEMO.md`
+  mendokumentasikan endpoint, arsitektur, relasi data, dan skenario pengujian.
+- `docs/PRD.md`, `docs/SRS.md`, dan `docs/Technical_Requirements.md` menjadi acuan kebutuhan.
+- `docs/Requirements.xlsx` menyimpan file Requirements asli dari tim.
+
+## 6. Verifikasi cepat
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+Lalu ikuti `docs/DEMO.md`: registrasi → verifikasi admin → katalog →
+pengajuan pembeli → notifikasi → tindak lanjut agen, dan uji akses tidak sah
+pada bagian akhir dokumen.
+
+## 7. Catatan penggabungan
+
+- Basis proyek adalah `SangGroup_web-main`; file backend disalin ke dalamnya.
+- Untuk file yang sama di kedua proyek, **versi web-main yang dipakai**.
+- `src/lib/dashboard/*` bertindak sebagai adapter: data DB diubah ke bentuk
+  yang diharapkan komponen UI lama (mis. status `PENDING/VERIFIED/AVAILABLE`).
+- `src/proxy.js` menyegarkan sesi Supabase pada setiap permintaan.

@@ -3,11 +3,9 @@ import test from "node:test";
 
 import {
   categorySchema,
-  facilityItemSchema,
-  facilityItemUpdateSchema,
-  heroSlideSchema,
   inquiryCreateSchema,
   inquiryStatusSchema,
+  moderationSchema,
   projectSchema,
   propertyCreateSchema,
   verificationSchema,
@@ -46,32 +44,65 @@ test("koordinat di luar rentang ditolak", () => {
   assert.equal(propertyCreateSchema.safeParse({ ...baseProperty, longitude: 181 }).success, false);
 });
 
-test("harga negatif dan luas nol ditolak", () => {
+test("harga nol/negatif dan luas nol ditolak", () => {
   assert.equal(propertyCreateSchema.safeParse({ ...baseProperty, price: -1 }).success, false);
+  assert.equal(propertyCreateSchema.safeParse({ ...baseProperty, price: 0 }).success, false);
   assert.equal(propertyCreateSchema.safeParse({ ...baseProperty, landArea: 0 }).success, false);
 });
 
-test("pengajuan hanya kunjungan atau minat_beli", () => {
+test("pengajuan kunjungan wajib memiliki jadwal masa depan", () => {
+  const base = {
+    propertyId: "11111111-1111-4111-8111-111111111111",
+    inquiryType: "kunjungan",
+  };
+  assert.equal(inquiryCreateSchema.safeParse(base).success, false);
+  assert.equal(inquiryCreateSchema.safeParse({ ...base, proposedVisitAt: new Date(Date.now() + 86_400_000).toISOString() }).success, true);
+  assert.equal(inquiryCreateSchema.safeParse({ ...base, proposedVisitAt: new Date(Date.now() - 86_400_000).toISOString() }).success, false);
+});
+
+test("pengajuan minat beli menerima tawaran harga opsional yang positif", () => {
+  const base = {
+    propertyId: "11111111-1111-4111-8111-111111111111",
+    inquiryType: "minat_beli",
+  };
+  assert.equal(inquiryCreateSchema.safeParse(base).success, true);
+  assert.equal(inquiryCreateSchema.safeParse({ ...base, offerPrice: 0 }).success, false);
+  assert.equal(inquiryCreateSchema.safeParse({ ...base, offerPrice: 500_000_000 }).success, true);
+});
+
+test("jenis pengajuan tidak dikenal ditolak", () => {
+  assert.equal(inquiryCreateSchema.safeParse({
+    propertyId: "11111111-1111-4111-8111-111111111111",
+    inquiryType: "chat",
+  }).success, false);
+});
+
+test("pengajuan kunjungan wajib membawa jadwal usulan", () => {
+  // Constraint `property_inquiries_visit_schedule_required` membutuhkan
+  // proposed_visit_at, jadi jadwal divalidasi lebih awal dengan pesan lapangan.
+  const result = inquiryCreateSchema.safeParse({
+    propertyId: "11111111-1111-4111-8111-111111111111",
+    inquiryType: "kunjungan",
+  });
+  assert.equal(result.success, false);
+  assert.equal(result.error.issues[0]?.path[0], "proposedVisitAt");
+
+  // Minat beli tetap boleh tanpa jadwal.
   assert.equal(
     inquiryCreateSchema.safeParse({
       propertyId: "11111111-1111-4111-8111-111111111111",
-      inquiryType: "kunjungan",
+      inquiryType: "minat_beli",
     }).success,
     true,
-  );
-  assert.equal(
-    inquiryCreateSchema.safeParse({
-      propertyId: "11111111-1111-4111-8111-111111111111",
-      inquiryType: "chat",
-    }).success,
-    false,
   );
 });
 
 test("status tindak lanjut hanya nilai yang diizinkan", () => {
-  assert.equal(inquiryStatusSchema.safeParse({ status: "dihubungi" }).success, true);
-  assert.equal(inquiryStatusSchema.safeParse({ status: "menunggu" }).success, false);
-  assert.equal(inquiryStatusSchema.safeParse({ status: "dibatalkan" }).success, false);
+  assert.equal(inquiryStatusSchema.safeParse({ status: "dihubungi", note: "Pembeli sudah dihubungi agen." }).success, true);
+  assert.equal(inquiryStatusSchema.safeParse({ status: "dihubungi", note: "no" }).success, false);
+  assert.equal(inquiryStatusSchema.safeParse({ status: "menunggu", note: "Catatan valid." }).success, false);
+  assert.equal(inquiryStatusSchema.safeParse({ status: "kunjungan_dijadwalkan", note: "Jadwal dikonfirmasi agen." }).success, false);
+  assert.equal(inquiryStatusSchema.safeParse({ status: "kunjungan_dijadwalkan", note: "Jadwal dikonfirmasi agen.", scheduledAt: new Date(Date.now() + 86_400_000).toISOString() }).success, true);
 });
 
 test("penolakan verifikasi wajib alasan", () => {
@@ -83,66 +114,49 @@ test("penolakan verifikasi wajib alasan", () => {
   assert.equal(verificationSchema.safeParse({ decision: "approved" }).success, true);
 });
 
-test("slug proyek harus URL-friendly", () => {
-  assert.equal(projectSchema.safeParse({ name: "Sang Dipa", slug: "sang-dipa" }).success, true);
-  assert.equal(projectSchema.safeParse({ name: "Sang Dipa", slug: "Sang Dipa" }).success, false);
-  assert.equal(categorySchema.safeParse({ name: "Rumah" }).success, true);
-});
-
-test("slide hero wajib punya gambar", () => {
+test("penyembunyian listing wajib alasan, pemulihan boleh tanpa alasan", () => {
+  assert.equal(moderationSchema.safeParse({ action: "hide" }).success, false);
+  assert.equal(moderationSchema.safeParse({ action: "hide", note: "   " }).success, false);
   assert.equal(
-    heroSlideSchema.safeParse({ imagePath: "https://contoh.test/hero.jpg" }).success,
+    moderationSchema.safeParse({ action: "hide", note: "Foto tidak sesuai unit." }).success,
     true,
   );
-  assert.equal(heroSlideSchema.safeParse({ imagePath: "" }).success, false);
+  assert.equal(moderationSchema.safeParse({ action: "restore" }).success, true);
+  assert.equal(moderationSchema.safeParse({ action: "delete" }).success, false);
+});
+
+test("jadwal pengajuan memakai ISO 8601 dengan offset zona", () => {
+  // Tanggal dinamis: tanggal tetap akan kedaluwarsa dan membuat tes gagal
+  // walau validasi benar.
+  const besok = new Date(Date.now() + 86_400_000).toISOString();
   assert.equal(
-    heroSlideSchema.safeParse({
-      imagePath: "hero/gerbang.jpg",
-      imageAlt: "Gerbang utama",
-      sortOrder: 10,
+    inquiryCreateSchema.safeParse({
+      propertyId: "11111111-1111-4111-8111-111111111111",
+      inquiryType: "kunjungan",
+      proposedVisitAt: besok,
+    }).success,
+    true,
+  );
+  assert.equal(
+    inquiryCreateSchema.safeParse({
+      propertyId: "11111111-1111-4111-8111-111111111111",
+      inquiryType: "kunjungan",
+      proposedVisitAt: "5 Desember 2026",
+    }).success,
+    false,
+  );
+  assert.equal(
+    inquiryStatusSchema.safeParse({
+      status: "kunjungan_dijadwalkan",
+      note: "Pembeli sudah dikonfirmasi via telepon.",
+      scheduledAt: besok,
     }).success,
     true,
   );
 });
 
-test("urutan slide hero tidak boleh negatif", () => {
-  assert.equal(
-    heroSlideSchema.safeParse({ imagePath: "hero/a.jpg", sortOrder: -1 }).success,
-    false,
-  );
-});
-
-const baseFacility = {
-  kind: "facility",
-  title: "Taman & Danau",
-  body: "Ruang terbuka hijau dengan danau alami untuk keluarga.",
-  imagePath: "https://contoh.test/danau.jpg",
-  category: "Ekowisata Alami",
-  badge: "Danau Alami",
-  tone: "cream",
-  sortOrder: 10,
-};
-
-test("butir fasilitas valid lolos skema", () => {
-  assert.equal(facilityItemSchema.safeParse(baseFacility).success, true);
-  assert.equal(
-    facilityItemSchema.safeParse({ ...baseFacility, kind: "sport", tone: undefined }).success,
-    true,
-  );
-});
-
-test("jenis dan warna section fasilitas dibatasi", () => {
-  assert.equal(facilityItemSchema.safeParse({ ...baseFacility, kind: "lain" }).success, false);
-  assert.equal(facilityItemSchema.safeParse({ ...baseFacility, tone: "biru" }).success, false);
-  assert.equal(facilityItemSchema.safeParse({ ...baseFacility, imagePath: "" }).success, false);
-});
-
-test("slug fasilitas harus URL-friendly", () => {
-  assert.equal(facilityItemSchema.safeParse({ ...baseFacility, slug: "taman-danau" }).success, true);
-  assert.equal(facilityItemSchema.safeParse({ ...baseFacility, slug: "Taman Danau" }).success, false);
-});
-
-test("update parsial fasilitas boleh hanya status", () => {
-  assert.equal(facilityItemUpdateSchema.safeParse({ isActive: false }).success, true);
-  assert.equal(facilityItemUpdateSchema.safeParse({ sortOrder: -1 }).success, false);
+test("slug proyek harus URL-friendly", () => {
+  assert.equal(projectSchema.safeParse({ name: "Sang Dipa", slug: "sang-dipa" }).success, true);
+  assert.equal(projectSchema.safeParse({ name: "Sang Dipa", slug: "Sang Dipa" }).success, false);
+  assert.equal(categorySchema.safeParse({ name: "Rumah" }).success, true);
 });

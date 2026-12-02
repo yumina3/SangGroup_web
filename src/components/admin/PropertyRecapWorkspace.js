@@ -2,26 +2,26 @@
 
 import { useMemo, useState } from "react";
 
+import ActionButton from "@/components/dashboard/ActionButton";
+import PageHeader from "@/components/dashboard/PageHeader";
 import { useToast } from "@/components/dashboard/Toast";
 import {
   IconBuilding,
-  IconCheckCircle,
   IconChevronDown,
   IconDownload,
-  IconHourglass,
-  IconPieChart,
   IconPrinter,
   IconSearch,
   IconSliders,
-  IconWallet,
 } from "@/components/dashboard/icons";
 import { downloadCsv } from "@/lib/dashboard/csv";
 import {
+  formatDate,
   formatNumber,
   formatRupiah,
   formatRupiahShort,
   initialsOf,
 } from "@/lib/dashboard/format";
+import { reportHeader, reportStamp } from "@/lib/dashboard/report";
 import TablePagination from "./TablePagination";
 
 const PAGE_SIZE = 9;
@@ -51,12 +51,14 @@ const VERIFICATION_LABEL = {
   approved: "Terverifikasi",
   pending: "Menunggu",
   rejected: "Ditolak",
+  hidden: "Disembunyikan",
 };
 
 const VERIFICATION_BADGE = {
   approved: "bg-ag-available/15 text-ag-available",
   pending: "bg-ag-booked/15 text-ag-booked",
   rejected: "bg-red-500/10 text-red-600",
+  hidden: "bg-slate-500/10 text-slate-600",
 };
 
 /**
@@ -67,7 +69,12 @@ const VERIFICATION_BADGE = {
  * ulang data di server; filter cluster/kategori/agen/status dan pencarian
  * bekerja dari data yang sudah diterima halaman agar respons instan.
  */
-export default function PropertyRecapWorkspace({ recap, properties, period: initialPeriod }) {
+export default function PropertyRecapWorkspace({
+  recap,
+  properties,
+  period: initialPeriod,
+  generatedAt,
+}) {
   const toast = useToast();
 
   const [period, setPeriod] = useState(initialPeriod);
@@ -81,6 +88,15 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
 
   const hasFilter =
     period !== "all" || Boolean(cluster || category || agent || status || search.trim());
+
+  /**
+   * Waktu laporan = saat halaman dirender di server. `generatedAt` berbentuk
+   * string ISO (bukan Date) karena Date menyebar menjadi props Server → Client
+   * yang tidak stabil. Jam di browser hanya cadangan bila data itu tidak ada.
+   */
+  const reportTime = generatedAt ? new Date(generatedAt) : new Date();
+  const periodLabel =
+    PERIODS.find((item) => item.value === period)?.label ?? PERIODS[0].label;
 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -149,6 +165,7 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
 
   function exportCsv() {
     const header = [
+      "Tanggal Dibuat",
       "Properti",
       "Kavling",
       "Cluster",
@@ -159,6 +176,7 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
       "Verifikasi",
     ];
     const body = rows.map((property) => [
+      formatDate(property.createdAt),
       property.title,
       property.unit,
       property.cluster,
@@ -169,7 +187,23 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
       VERIFICATION_LABEL[property.verificationStatus] ?? property.verificationStatus,
     ]);
 
-    const created = downloadCsv("rekap-properti", [header, ...body]);
+    const filterLabel = [
+      `Periode: ${periodLabel}`,
+      cluster && `Cluster: ${cluster}`,
+      category && `Kategori: ${category}`,
+      agent && `Agen: ${agent}`,
+      status && `Ketersediaan: ${BUSINESS_LABEL[status] ?? status}`,
+      search.trim() && `Pencarian: "${search.trim()}"`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    const created = downloadCsv("rekap-properti", [header, ...body], {
+      title: "Laporan Rekap Properti SANG Group",
+      generatedAt: reportTime,
+      filterLabel,
+      stamp: reportStamp(reportTime),
+    });
     toast.push(
       created ? `Ekspor ${rows.length} properti ke CSV dibuat.` : "Tidak ada properti untuk diekspor.",
       created ? "success" : "danger",
@@ -177,37 +211,26 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-        <div>
-          <h1 className="text-[20px] font-bold leading-7 tracking-tight text-ag-slate">
-            Rekap Properti
-          </h1>
-          <p className="mt-0.5 text-[12px] text-ag-slate-secondary">
-            Rekap properti dihitung langsung dari database geospatial
-          </p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-[12px] font-semibold text-ag-slate shadow-[0_1px_4px_rgba(0,0,0,0.06)] transition-colors hover:bg-ag-surface-low"
-          >
-            <IconDownload size={18} className="text-ag-slate-secondary" />
-            Ekspor CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-[12px] font-semibold text-ag-slate shadow-[0_1px_4px_rgba(0,0,0,0.06)] transition-colors hover:bg-ag-surface-low"
-          >
-            <IconPrinter size={18} className="text-ag-slate-secondary" />
-            Cetak
-          </button>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow={["Portal Admin", "Rekap Properti"]}
+        title="Rekap Properti"
+        description="Rekap properti dihitung langsung dari database geospatial."
+        actions={
+          <>
+            <ActionButton variant="outline" onClick={exportCsv}>
+              <IconDownload size={18} className="text-ag-slate-secondary" />
+              Ekspor CSV
+            </ActionButton>
+            <ActionButton variant="outline" onClick={() => window.print()}>
+              <IconPrinter size={18} className="text-ag-slate-secondary" />
+              Cetak
+            </ActionButton>
+          </>
+        }
+      />
 
-      <div className="rounded-lg bg-white p-4 shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
+      <div className="rounded-dash border border-ag-line bg-white p-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
         <button
           type="button"
           onClick={() => setFiltersOpen((open) => !open)}
@@ -240,10 +263,10 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
               id="filter-cluster"
               label="Cluster"
               value={cluster}
-              options={[
-                { value: "", label: "Semua Cluster" },
-                ...recap.options.projects.map((item) => ({ value: item.name, label: item.name })),
-              ]}
+              options={withAllOption(
+                "Semua Cluster",
+                nameOptions(recap.options.projects, properties.map((item) => item.cluster)),
+              )}
               onChange={(value) => {
                 setCluster(value);
                 setPage(1);
@@ -253,10 +276,10 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
               id="filter-kategori"
               label="Kategori"
               value={category}
-              options={[
-                { value: "", label: "Semua Kategori" },
-                ...recap.options.categories.map((item) => ({ value: item.name, label: item.name })),
-              ]}
+              options={withAllOption(
+                "Semua Kategori",
+                nameOptions(recap.options.categories, properties.map((item) => item.category)),
+              )}
               onChange={(value) => {
                 setCategory(value);
                 setPage(1);
@@ -266,13 +289,15 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
               id="filter-agen"
               label="Agen"
               value={agent}
-              options={[
-                { value: "", label: "Semua Agen" },
-                ...recap.options.agents.map((item) => ({
-                  value: item.full_name,
-                  label: item.full_name,
-                })),
-              ]}
+              options={withAllOption(
+                "Semua Agen",
+                nameOptions(
+                  recap.options.agents,
+                  properties.map((item) => item.agent),
+                  // Nama agen di query raw memakai kolom `full_name`.
+                  "full_name",
+                ),
+              )}
               onChange={(value) => {
                 setAgent(value);
                 setPage(1);
@@ -294,24 +319,24 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <ActionButton
+              variant="ghost"
+              size="sm"
               onClick={resetFilters}
               disabled={!hasFilter}
-              className="rounded-lg px-3 py-2 text-[12px] font-semibold text-ag-slate-secondary transition-colors hover:bg-ag-surface-low disabled:cursor-not-allowed disabled:opacity-40"
             >
               Reset
-            </button>
-            <button
-              type="button"
+            </ActionButton>
+            <ActionButton
+              variant="forest"
+              size="sm"
               onClick={() =>
                 toast.push(`${rows.length} properti cocok dengan filter aktif.`, "success")
               }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-ag-forest px-4 py-2 text-[12px] font-semibold text-white shadow-[0_1px_4px_rgba(0,0,0,0.06)] transition-colors hover:bg-ag-forest-medium"
             >
               <IconSliders size={16} className="text-ag-gold-base" />
               Terapkan
-            </button>
+            </ActionButton>
           </div>
         </div>
       </div>
@@ -321,18 +346,13 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
           label="Total Properti"
           value={formatNumber(rows.length)}
           unit="unit terdaftar"
-          tone="slate"
-          icon={<IconBuilding size={20} />}
           footer={syncLabel(recap.geotagged, recap.totalGeotagged)}
-          footerTone="text-ag-slate-secondary"
         />
         <RecapCard
           label="Tersedia"
           value={formatNumber(filteredByBusiness.tersedia)}
           unit="unit aktif"
           valueClass="text-ag-available"
-          tone="available"
-          icon={<IconCheckCircle size={20} />}
           footer={`${percentOf(filteredByBusiness.tersedia, rows.length)} dari total inventori`}
           footerClass="font-semibold text-ag-available"
         />
@@ -341,8 +361,6 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
           value={formatNumber(filteredByBusiness.dipesan)}
           unit="unit NUP/Booking"
           valueClass="text-ag-booked"
-          tone="booked"
-          icon={<IconHourglass size={20} />}
           footer={lastBooked ? `${lastBooked.cluster} ${lastBooked.unit}`.trim() : "Belum ada unit dipesan"}
           footerClass="font-semibold text-ag-booked"
         />
@@ -351,8 +369,6 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
           value={formatNumber(filteredByBusiness.terjual)}
           unit="unit closed"
           valueClass="text-ag-forest"
-          tone="forest"
-          icon={<IconCheckCircle size={20} />}
           footer={lastSold ? `${lastSold.cluster} ${lastSold.unit}`.trim() : "Belum ada unit terjual"}
         />
         <RecapCard
@@ -360,14 +376,12 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
           value={formatRupiahShort(filteredValue)}
           unit={formatRupiah(filteredValue)}
           valueClass="text-[24px] tracking-tight"
-          tone="gold"
-          icon={<IconWallet size={20} />}
           footer="Akumulasi harga listing terfilter"
         />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="flex flex-col justify-between rounded-lg bg-white p-6 shadow-[0_1px_4px_rgba(0,0,0,0.06)] lg:col-span-7">
+        <section className="flex flex-col justify-between rounded-dash border border-ag-line bg-white p-6 shadow-[0_1px_4px_rgba(0,0,0,0.03)] lg:col-span-7">
           <div>
             <div className="flex flex-col justify-between gap-3 pb-4 sm:flex-row sm:items-center">
               <div>
@@ -432,17 +446,14 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
             )}
           </div>
           <div className="-mx-6 -mb-6 mt-6 flex flex-wrap items-center justify-between gap-2 rounded-b-lg bg-ag-surface-low/60 px-6 py-3 text-[12px] text-ag-slate-secondary">
-            <span className="flex items-center gap-1.5">
-              <IconBuilding size={16} className="text-ag-forest" />
-              {byProject.length} Kawasan Aktif Terdaftar
-            </span>
+            <span>{byProject.length} Kawasan Aktif Terdaftar</span>
             <span className="font-bold text-ag-slate">
               Total {formatNumber(byProject.reduce((sum, row) => sum + row.total, 0))} Unit Kavling
             </span>
           </div>
         </section>
 
-        <section className="flex flex-col justify-between rounded-lg bg-white p-6 shadow-[0_1px_4px_rgba(0,0,0,0.06)] lg:col-span-5">
+        <section className="flex flex-col justify-between rounded-dash border border-ag-line bg-white p-6 shadow-[0_1px_4px_rgba(0,0,0,0.03)] lg:col-span-5">
           <div>
             <div className="pb-4">
               <h2 className="text-[16px] font-bold text-ag-slate">Properti per Kategori</h2>
@@ -480,8 +491,7 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
             )}
           </div>
           <div className="-mx-6 -mb-6 mt-6 flex flex-wrap items-center justify-between gap-2 rounded-b-lg bg-ag-surface-low/60 px-6 py-3 text-[12px] text-ag-slate-secondary">
-            <span className="flex items-center gap-1.5">
-              <IconPieChart size={16} className="text-ag-gold-base" />
+            <span>
               {dominantCategory
                 ? `Dominasi ${dominantCategory.name}`
                 : "Belum ada dominasi kategori"}
@@ -493,7 +503,7 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
         </section>
       </div>
 
-      <section className="flex flex-col overflow-hidden rounded-lg bg-white shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
+      <section className="flex flex-col overflow-hidden rounded-dash border border-ag-line bg-white shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
         <div className="p-6">
           <h2 className="text-[16px] font-bold text-ag-slate">Rekap per Agen</h2>
           <p className="mt-0.5 text-[12px] text-ag-slate-secondary">
@@ -592,7 +602,7 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
         </div>
       </section>
 
-      <section className="flex flex-col overflow-hidden rounded-lg bg-white shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
+      <section className="flex flex-col overflow-hidden rounded-dash border border-ag-line bg-white shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
         <div className="flex flex-col justify-between gap-4 p-6 md:flex-row md:items-center">
           <div>
             <h2 className="text-[16px] font-bold text-ag-slate">Daftar Properti</h2>
@@ -634,13 +644,14 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
                 <th scope="col" className="px-4 py-3">Agen</th>
                 <th scope="col" className="px-4 py-3">Harga</th>
                 <th scope="col" className="px-4 py-3">Ketersediaan</th>
+                <th scope="col" className="px-4 py-3">Tanggal Dibuat</th>
                 <th scope="col" className="px-6 py-3 text-right">Verifikasi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-ag-line/70">
               {pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-8 text-center text-ag-slate-secondary">
+                  <td colSpan={9} className="px-6 py-8 text-center text-ag-slate-secondary">
                     Tidak ada properti yang cocok dengan pencarian atau filter.
                   </td>
                 </tr>
@@ -687,6 +698,9 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
                         {BUSINESS_LABEL[property.businessStatus] ?? property.businessStatus}
                       </span>
                     </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-ag-slate-secondary">
+                      {formatDate(property.createdAt)}
+                    </td>
                     <td className="px-6 py-3 text-right">
                       <span
                         className={`inline-flex rounded-md px-2.5 py-1 text-[11px] font-bold ${VERIFICATION_BADGE[property.verificationStatus] ?? "bg-ag-surface-low text-ag-slate-secondary"}`}
@@ -717,55 +731,63 @@ export default function PropertyRecapWorkspace({ recap, properties, period: init
   );
 }
 
-const CARD_TONE = {
-  slate: "bg-ag-surface-low text-ag-slate",
-  available: "bg-ag-available/10 text-ag-available",
-  booked: "bg-ag-booked/10 text-ag-booked",
-  forest: "bg-ag-forest/10 text-ag-forest",
-  gold: "bg-ag-gold-base/15 text-ag-gold-base",
-};
-
-/** Kartu KPI dengan footerdi bawah seperti desain rekap properti. */
+/** Kartu KPI dengan footer di bawah, tanpa ikon dekoratif. */
 function RecapCard({
   label,
   value,
   unit,
   footer,
-  icon,
-  tone = "slate",
   valueClass = "",
   footerClass = "text-ag-slate-secondary",
 }) {
   return (
-    <div className="flex flex-col justify-between overflow-hidden rounded-lg bg-white shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
+    <div className="flex flex-col justify-between overflow-hidden rounded-dash border border-ag-line bg-white shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
       <div className="p-5 pb-0">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-ag-slate-secondary">
-            {label}
-          </p>
-          <span
-            aria-hidden="true"
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${CARD_TONE[tone] ?? CARD_TONE.slate}`}
-          >
-            {icon}
-          </span>
-        </div>
-        <div className="my-3">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-ag-slate-secondary">
+          {label}
+        </p>
+        <div className="mb-3 mt-2">
           <p className={`text-[28px] font-bold leading-none text-ag-slate ${valueClass}`}>
             {value}
           </p>
           {unit ? (
-            <p className="mt-1 text-[12px] font-medium text-ag-slate-muted">{unit}</p>
+            <p className="mt-1 text-[12.5px] font-medium text-ag-slate-secondary">{unit}</p>
           ) : null}
         </div>
       </div>
       <p
-        className={`mt-auto bg-ag-surface-low/60 px-5 py-2.5 text-[12px] leading-snug ${footerClass}`}
+        className={`mt-auto border-t border-ag-line px-5 py-2.5 text-[12px] leading-snug ${footerClass}`}
       >
         {footer}
       </p>
     </div>
   );
+}
+
+/**
+ * Ubah daftar pilihan menjadi opsi dropdown yang aman.
+ *
+ * Satu opsi hanya bisa satu string: nilai kosong, objek relasi (`{ id, name }`),
+ * atau hasil query raw (`{ id, full_name }`) dibuang alih-alih dirender sehingga
+ * muncul sebagai "Semua …" yang menutupi pilihan lain. Bila `recap.options`
+ * kosong (mis. query rekap gagal), daftar jatuh ke nilai yang benar-benar ada
+ * pada baris properti agar filter tetap bisa dipakai.
+ */
+function nameOptions(source, fallbackValues = [], field = "name") {
+  const fromSource = (Array.isArray(source) ? source : [])
+    .map((item) => (typeof item === "string" ? item : item?.[field]))
+    .filter((value) => typeof value === "string" && value.trim() !== "");
+
+  const values = fromSource.length > 0 ? fromSource : fallbackValues;
+
+  return [...new Set(values.filter((value) => typeof value === "string" && value.trim() !== ""))]
+    .sort((a, b) => a.localeCompare(b, "id"))
+    .map((value) => ({ value, label: value }));
+}
+
+/** Opsi pertama ("Semua …") + pilihan unik. */
+function withAllOption(allLabel, options) {
+  return [{ value: "", label: allLabel }, ...options];
 }
 
 function FilterSelect({ id, label, value, options, onChange }) {

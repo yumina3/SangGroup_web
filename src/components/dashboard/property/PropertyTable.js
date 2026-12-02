@@ -9,9 +9,10 @@ import PropertyRowActions from "./PropertyRowActions";
 /**
  * Tabel listing milik agen (SRS-F-SEL-02).
  *
- * Tabel bergulir di dalam kontainernya pada layar sempit (SRS-D-07). Baris
- * yang ditolak diberi latar berbeda dan alasannya ditampilkan di bawah judul
- * (FR-SEL-06).
+ * Tabel memakai lebar tetap dengan kolom sekunder yang disembunyikan pada
+ * layar sempit, jadi tidak ada geser kiri-kanan di dalam panel — sama seperti
+ * tabel halaman admin. Baris yang ditolak diberi latar berbeda dan alasannya
+ * ditampilkan di bawah judul (FR-SEL-06).
  */
 export default function PropertyTable({ items }) {
   if (items.length === 0) {
@@ -24,18 +25,32 @@ export default function PropertyTable({ items }) {
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[900px] border-collapse text-left">
+    <div>
+      <table className="w-full table-fixed border-collapse text-left">
         <caption className="sr-only">Daftar properti milik Anda</caption>
         <thead>
-          <tr className="h-11 border-b border-ag-line bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-ag-slate-secondary">
-            <th scope="col" className="px-4 text-left">Properti</th>
-            <th scope="col" className="px-4 text-left">Lokasi</th>
-            <th scope="col" className="px-4 text-left">Harga</th>
-            <th scope="col" className="px-4 text-left">Ketersediaan</th>
-            <th scope="col" className="px-4 text-left">Verifikasi</th>
-            <th scope="col" className="px-4 text-left">Pengajuan</th>
-            <th scope="col" className="px-6 text-right">Aksi</th>
+          <tr className="h-11 border-b border-ag-line bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-ag-slate-secondary">
+            <th scope="col" className="w-[38%] px-3 text-left sm:w-[33%] sm:px-4">
+              Properti
+            </th>
+            <th scope="col" className="hidden w-[14%] px-4 text-left lg:table-cell">
+              Lokasi
+            </th>
+            <th scope="col" className="w-[20%] px-2 text-left sm:w-[16%] sm:px-4">
+              Harga
+            </th>
+            <th scope="col" className="hidden w-[13%] px-4 text-left md:table-cell">
+              Ketersediaan
+            </th>
+            <th scope="col" className="hidden w-[12%] px-4 text-left md:table-cell">
+              Verifikasi
+            </th>
+            <th scope="col" className="w-[15%] px-2 text-left sm:w-[11%] sm:px-4">
+              Pengajuan
+            </th>
+            <th scope="col" className="w-[23%] px-2 text-right sm:w-[22%] sm:px-4">
+              Aksi
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 text-[13px]">
@@ -51,11 +66,14 @@ export default function PropertyTable({ items }) {
                     : "hover:bg-ag-ivory-surface/70"
                 }
               >
-                <th scope="row" className="px-4 py-3 text-left align-middle font-normal">
+                <th
+                  scope="row"
+                  className="px-3 py-3 text-left align-middle font-normal sm:px-4"
+                >
                   <div className="flex items-center gap-3">
                     <PropertyThumb property={property} />
                     <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-bold text-ag-slate">
+                      <p className="truncate text-[13px] font-bold text-ag-slate">
                         <Link
                           href={`/dashboard/penjual/properti/${property.id}/ubah`}
                           className="hover:text-ag-forest hover:underline"
@@ -63,43 +81,60 @@ export default function PropertyTable({ items }) {
                           {property.title}
                         </Link>
                       </p>
-                      <p className="mt-0.5 truncate text-[12px] text-ag-slate-muted">
+                      <p className="mt-0.5 truncate text-[11.5px] text-ag-slate-muted">
                         {property.cluster} · Unit {property.unit}
                       </p>
+                      {/* Kolom Lokasi/Verifikasi disembunyikan di layar sempit;
+                          ringkasannya ikut di bawah judul agar tetap terbaca. */}
+                      <p className="mt-0.5 truncate text-[11.5px] text-ag-slate-muted lg:hidden">
+                        {property.city}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 md:hidden">
+                        <StatusBadge
+                          label={SALE_STATUS[property.saleStatus].label}
+                          tone={SALE_STATUS[property.saleStatus].tone}
+                          dot
+                        />
+                        <StatusBadge
+                          label={LISTING_STATUS[property.listingStatus].label}
+                          tone={LISTING_STATUS[property.listingStatus].tone}
+                        />
+                      </div>
                       {rejected && property.rejectionReason ? (
-                        <p className="mt-1 flex items-start gap-1.5 text-[12px] font-medium text-red-600">
-                          <span aria-hidden="true">—</span>
-                          <span>Alasan admin: {property.rejectionReason}</span>
+                        <p className="mt-1 text-[11.5px] font-medium leading-relaxed text-red-600">
+                          Alasan admin: {property.rejectionReason}
                         </p>
                       ) : null}
                     </div>
                   </div>
                 </th>
 
-                <td className="px-4 py-3 align-middle font-medium text-slate-700">
-                  {property.city}
+                <td className="hidden px-4 py-3 align-middle font-medium text-slate-700 lg:table-cell">
+                  <span className="block truncate">{property.city}</span>
                 </td>
-                <td className="px-4 py-3 align-middle font-bold text-ag-slate">
-                  {formatRupiah(property.price)}
+                <td className="px-2 py-3 align-middle font-bold text-ag-slate sm:px-4">
+                  <span className="block truncate text-[12.5px]">
+                    {formatRupiah(property.price)}
+                  </span>
                 </td>
-                <td className="px-4 py-3 align-middle">
+                <td className="hidden px-4 py-3 align-middle md:table-cell">
                   <StatusBadge
                     label={SALE_STATUS[property.saleStatus].label}
                     tone={SALE_STATUS[property.saleStatus].tone}
                     dot
                   />
                 </td>
-                <td className="px-4 py-3 align-middle">
+                <td className="hidden px-4 py-3 align-middle md:table-cell">
                   <StatusBadge
                     label={LISTING_STATUS[property.listingStatus].label}
                     tone={LISTING_STATUS[property.listingStatus].tone}
                   />
                 </td>
-                <td className="px-4 py-3 align-middle">
+                <td className="px-2 py-3 align-middle sm:px-4">
                   {property.activeInquiries > 0 ? (
                     <Link
                       href={`/dashboard/penjual/pengajuan?q=${encodeURIComponent(property.title)}`}
-                      className="inline-flex items-center rounded-tag border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
+                      className="inline-flex items-center rounded-tag border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
                     >
                       {property.activeInquiries} aktif
                     </Link>
@@ -107,7 +142,7 @@ export default function PropertyTable({ items }) {
                     <span className="text-[12px] text-ag-slate-muted">–</span>
                   )}
                 </td>
-                <td className="px-4 py-3 align-middle">
+                <td className="px-2 py-2 align-middle sm:px-4">
                   <PropertyRowActions property={property} />
                 </td>
               </tr>

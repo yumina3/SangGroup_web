@@ -1,4 +1,4 @@
-import { consume, RATE_LIMITS } from "@/lib/auth/rate-limit";
+import { consumeShared, RATE_LIMITS } from "@/lib/auth/rate-limit";
 import { getDb } from "@/lib/db/client";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { ok, readJson, withRoute } from "@/lib/http/api";
@@ -9,7 +9,7 @@ import { loginSchema } from "@/lib/validators/auth";
 export const POST = withRoute(async (request) => {
   const body = await readJson(request, loginSchema);
 
-  const limit = consume(`api-login:${body.email}`, RATE_LIMITS.login);
+  const limit = await consumeShared(`api-login:${body.email}`, RATE_LIMITS.login);
   if (!limit.ok) {
     throw new AppError(
       ERROR_CODES.RATE_LIMITED,

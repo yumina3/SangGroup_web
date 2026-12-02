@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import Link from "next/link";
 
 import Alert from "@/components/ui/Alert";
 import Field from "@/components/ui/Field";
@@ -17,7 +16,6 @@ export default function RegisterForm() {
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
       {state?.formError ? <Alert tone="danger">{state.formError}</Alert> : null}
-      {state?.success ? <Alert tone="success">{state.success}</Alert> : null}
 
       <Field
         label="Nama lengkap"
@@ -69,13 +67,6 @@ export default function RegisterForm() {
       />
 
       <SubmitButton pendingLabel="Membuat akun…">Daftar</SubmitButton>
-
-      <p className="text-center text-[13px] text-muted">
-        Sudah punya akun?{" "}
-        <Link href="/login" className="font-semibold text-brand underline underline-offset-2">
-          Masuk
-        </Link>
-      </p>
     </form>
   );
 }

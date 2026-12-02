@@ -16,8 +16,22 @@ import {
   waMessage,
   waNumber,
 } from "@/lib/dashboard/inquiry-rules";
-import { formatRupiah, formatDateTime, formatLongDate } from "@/lib/dashboard/format";
+import { formatRupiah, formatDateTime } from "@/lib/dashboard/format";
 import { INQUIRY_STATUS, INQUIRY_TYPE, labelOf } from "@/lib/dashboard/status-labels";
+
+const ASSIGNMENT_SOURCE_LABEL = {
+  owner: "Pemilik listing",
+  round_robin: "Round-robin",
+  round_robin_transfer: "Dialihkan",
+  reassign: "Reassign admin",
+  backfill: "Data lama",
+};
+
+/** Label tombol; PENDING→CONFIRMED adalah "Terima" bagi agen. */
+function actionLabel(next) {
+  if (next === "CONFIRMED") return "Terima";
+  return labelOf(INQUIRY_STATUS, next);
+}
 
 /**
  * Papan pengajuan penjual (SRS-F-SEL-09, SEL-10).
@@ -29,11 +43,12 @@ import { INQUIRY_STATUS, INQUIRY_TYPE, labelOf } from "@/lib/dashboard/status-la
  *   `isAllowedTransition` sebelum dikirim.
  * - Tindak lanjut memerlukan catatan (minimal 5 karakter) dan, untuk jadwal
  *   ulang, tanggal kunjungan baru di masa depan.
- * - Karena penyimpanan belum tersambung, perubahan hanya dicatat di layar
- *   sebagai pratinjau dengan label jelas, bukan "berhasil" palsu.
+ * - Tindak lanjut disimpan melalui Route Handler dan Prisma, lalu halaman
+ *   dimuat ulang dari data database.
  */
 export default function InquiryBoard({ items, properties, transitions, filterLabel, focusId = null }) {
   const [editing, setEditing] = useState(null);
+  const router = useRouter();
 
   const propertyById = new Map(properties.map((item) => [item.id, item]));
 
@@ -44,8 +59,8 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
           Tidak ada pengajuan pada filter “{filterLabel}”
         </p>
         <p className="mx-auto mt-1 max-w-sm text-[13px] leading-relaxed text-ag-slate-secondary">
-          Ubah filter atau kata kunci. Pengajuan baru muncul setelah listing Anda terverifikasi dan
-          calon pembeli menghubungi dari katalog.
+          Ubah filter atau kata kunci. Pengajuan baru muncul setelah sistem menugaskan lead kepada
+          Anda dari katalog.
         </p>
       </section>
     );
@@ -66,6 +81,7 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
           const highlighted = focusId === inquiry.id;
           const note = inquiry.sellerNote;
           const scheduledAt = inquiry.scheduledAt;
+          const preferredAt = inquiry.preferredAt ?? inquiry.proposedVisitAt ?? null;
 
           return (
             <li
@@ -85,6 +101,12 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
                 <div className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge label={typeMeta.label} tone={typeMeta.tone} />
                   <StatusBadge label={statusMeta.label} tone={statusMeta.tone} />
+                  {inquiry.assignment?.source ? (
+                    <StatusBadge
+                      label={ASSIGNMENT_SOURCE_LABEL[inquiry.assignment.source] ?? "Ditugaskan"}
+                      tone="neutral"
+                    />
+                  ) : null}
                 </div>
               </div>
 
@@ -116,9 +138,15 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
                   </p>
                 </div>
 
+                {preferredAt && !scheduledAt ? (
+                  <p className="rounded-tag bg-ag-surface-low px-2.5 py-1.5 text-[12px] font-medium text-ag-slate">
+                    Usulan pembeli: {formatDateTime(preferredAt)}
+                  </p>
+                ) : null}
+
                 {scheduledAt ? (
                   <p className="rounded-tag bg-ag-surface-low px-2.5 py-1.5 text-[12px] font-medium text-ag-slate">
-                    Jadwal: {formatLongDate(scheduledAt)}
+                    Jadwal kunjungan: {formatDateTime(scheduledAt)}
                   </p>
                 ) : null}
 
@@ -130,13 +158,18 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
 
                 {note ? (
                   <p className="border-l-2 border-ag-gold/50 pl-2.5 text-[12px] italic leading-relaxed text-ag-slate-muted">
-                    Catatan Anda: {note}
+                    Catatan tindak lanjut: {note}
                   </p>
                 ) : null}
+
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-ag-ivory-surface px-4 py-2.5">
-                {whatsapp ? (
+                {inquiry.contactLocked ? (
+                  <span className="text-[12px] font-medium text-ag-slate-muted">
+                    Terima pengajuan untuk melihat nomor pembeli
+                  </span>
+                ) : whatsapp ? (
                   <a
                     href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(waMessage(inquiry))}`}
                     target="_blank"
@@ -159,7 +192,7 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
                         variant={next === "REJECTED" ? "outline" : "forest"}
                         onClick={() => setEditing({ inquiry, next })}
                       >
-                        {labelOf(INQUIRY_STATUS, next)}
+                        {actionLabel(next)}
                       </ActionButton>
                     ))}
                   </div>
@@ -178,6 +211,18 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
           inquiry={editing.inquiry}
           next={editing.next}
           onClose={() => setEditing(null)}
+          onSave={async (payload) => {
+            const statusMap = { CONFIRMED: "dihubungi", RESCHEDULED: "kunjungan_dijadwalkan", REJECTED: "ditolak", COMPLETED: "selesai" };
+            const response = await fetch(`/api/agent/inquiries/${editing.inquiry.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: statusMap[editing.next], note: payload.note, ...(payload.scheduledAt ? { scheduledAt: payload.scheduledAt } : {}) }),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result?.error?.message ?? "Tindak lanjut gagal disimpan.");
+            setEditing(null);
+            router.refresh();
+          }}
         />
       ) : null}
     </>
@@ -191,73 +236,67 @@ function placeholderFor(next) {
   return "Ringkas hasil kunjungan atau kesepakatan dengan pembeli.";
 }
 
-function FollowUpDialog({ inquiry, next, onClose }) {
-  const [note, setNote] = useState(inquiry.sellerNote ?? "");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("09:00");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+function FollowUpDialog({ inquiry, next, onClose, onSave }) {
   const toast = useToast();
-  const router = useRouter();
+  const initial = jakartaInputParts(inquiry.scheduledAt ?? inquiry.preferredAt);
+  const [note, setNote] = useState(inquiry.sellerNote ?? "");
+  const [date, setDate] = useState(initial.date);
+  const [time, setTime] = useState(initial.time);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const needsSchedule = next === RESCHEDULE_STATUS;
   const scheduledAt = needsSchedule && date ? `${date}T${time || "09:00"}:00+07:00` : null;
 
   async function save() {
     const result = validateFollowUp({ next, note, scheduledAt });
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-
-    setSaving(true);
-    setError("");
-
-    const response = await respondInquiryAction({
-      inquiryId: inquiry.id,
-      next,
-      note: result.note,
-      scheduledAt,
-    });
-
-    setSaving(false);
-
-    if (!response.ok) {
-      setError(
-        response.formError ??
-          response.fieldErrors?.note ??
-          response.fieldErrors?.scheduledAt ??
-          "Tindak lanjut gagal disimpan.",
-      );
-      return;
-    }
-
-    toast.push(
-      `Status pengajuan diperbarui menjadi ${labelOf(INQUIRY_STATUS, next)}. Pembeli menerima notifikasi.`,
-      "success",
-    );
-    onClose();
-    router.refresh();
+    if (!result.ok) { setError(result.message); return; }
+    setBusy(true); setError("");
+    try {
+      await onSave({ note: result.note, scheduledAt });
+      toast.push("Tindak lanjut berhasil disimpan.", "success");
+    } catch (saveError) {
+      setError(saveError.message || "Tindak lanjut gagal disimpan.");
+    } finally { setBusy(false); }
   }
 
   return (
     <Modal
       open
-      onClose={onClose}
-      title={`Tandai ${labelOf(INQUIRY_STATUS, next).toLowerCase()}`}
+      onClose={busy ? () => {} : onClose}
+      title={
+        next === "CONFIRMED"
+          ? "Terima pengajuan"
+          : next === "REJECTED"
+            ? "Tolak & alihkan pengajuan"
+            : `Tandai ${labelOf(INQUIRY_STATUS, next).toLowerCase()}`
+      }
       description={`${inquiry.buyer.name} · ${inquiry.property.title}`}
       footer={
         <>
-          <ActionButton variant="outline" size="md" onClick={onClose}>
+          <ActionButton variant="outline" size="md" onClick={onClose} disabled={busy}>
             Batal
           </ActionButton>
-          <ActionButton variant="primary" size="md" onClick={save} pending={saving}>
-            Simpan tindak lanjut
+          <ActionButton variant="primary" size="md" onClick={save} disabled={busy}>
+            {busy ? "Menyimpan..." : "Simpan tindak lanjut"}
           </ActionButton>
         </>
       }
     >
       <div className="space-y-3">
+        {next === "REJECTED" ? (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-800">
+            Pengajuan akan dialihkan otomatis ke agen berikutnya. Pembeli tidak melihat penolakan
+            ini dan statusnya tetap menunggu.
+          </p>
+        ) : null}
+        {next === "CONFIRMED" ? (
+          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[12px] leading-relaxed text-emerald-800">
+            Setelah diterima, nomor WhatsApp pembeli terbuka dan pengajuan menjadi tanggung jawab
+            Anda.
+          </p>
+        ) : null}
+
         <p className="text-[12.5px] leading-relaxed text-ag-slate-secondary">
           Status sekarang{" "}
           <strong className="font-semibold text-ag-slate">
@@ -272,7 +311,7 @@ function FollowUpDialog({ inquiry, next, onClose }) {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="follow-up-date" className="mb-1 block text-[13px] font-semibold text-ag-slate">
-                Tanggal kunjungan baru
+                Tanggal kunjungan
               </label>
               <input
                 id="follow-up-date"
@@ -298,6 +337,12 @@ function FollowUpDialog({ inquiry, next, onClose }) {
                 className="h-10 w-full rounded-lg border border-ag-line bg-white px-3 text-[13px] text-ag-slate outline-none hover:border-ag-slate-muted focus:border-ag-gold-base"
               />
             </div>
+            {inquiry.preferredAt ? (
+              <p className="text-[11.5px] leading-relaxed text-ag-slate-secondary sm:col-span-2">
+                Usulan pembeli: {formatDateTime(inquiry.preferredAt)}. Ubah tanggal di atas bila
+                agen menawarkan waktu lain.
+              </p>
+            ) : null}
           </div>
         ) : null}
 

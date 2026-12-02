@@ -12,7 +12,7 @@ datasource db {
 
 enum UserRole {
   buyer
-  agent
+  seller
   admin
 }
 
@@ -23,9 +23,11 @@ enum BusinessStatus {
 }
 
 enum VerificationStatus {
+  draft
   pending
   approved
   rejected
+  hidden
 }
 
 enum InquiryType {
@@ -49,12 +51,19 @@ enum NotificationStatus {
   skipped
 }
 
+enum ContactMessageStatus {
+  new
+  read
+  follow_up
+  done
+}
+
 /// Profil aplikasi. Dibuat otomatis oleh trigger `handle_new_user` saat
 /// pengguna mendaftar lewat Supabase Auth; `id` sama dengan auth.users.id.
 model Profile {
   id        String   @id @db.Uuid
   fullName  String   @map("full_name")
-  phone     String?
+  phone     String?   @unique(map: "profiles_phone_key")
   role      UserRole @default(buyer)
   /// Dinonaktifkan admin; pengguna tidak bisa login efektif.
   isActive  Boolean  @default(true) @map("is_active")
@@ -63,12 +72,16 @@ model Profile {
 
   properties        Property[]        @relation("PropertyOwner")
   verifiedListings  Property[]        @relation("PropertyVerifier")
+  moderatedListings Property[]        @relation("PropertyModerator")
+  moderationActions PropertyModerationLog[] @relation("ModerationActor")
   favorites         Favorite[]
   inquiries         PropertyInquiry[] @relation("InquiryBuyer")
   inquiryUpdates    InquiryUpdate[]   @relation("InquiryActor")
+  assignedInquiries PropertyInquiry[] @relation("InquiryAssignee")
   pushSubscriptions PushSubscription[]
   notifications     Notification[]
-  newsPosts         NewsPost[]         @relation("NewsAuthor")
+  verificationLogs VerificationLog[] @relation("VerificationAdmin")
+  newsPosts         NewsPost[]        @relation("NewsAuthor")
 
   @@map("profiles")
 }
@@ -135,8 +148,13 @@ model Property {
   verificationStatus VerificationStatus @default(pending) @map("verification_status")
   /// Catatan penolakan/perbaikan dari admin (BR-20).
   verificationNote   String?            @map("verification_note")
+  /// Alasan moderasi (SRS-F-ADM-06): wajib saat menyembunyikan listing.
+  moderationNote     String?            @map("moderation_note")
   verifiedById       String?            @map("verified_by") @db.Uuid
   verifiedAt         DateTime?          @map("verified_at") @db.Timestamptz(3)
+  /// Jejak moderasi terakhir: kapan dan oleh siapa listing disembunyikan.
+  moderatedAt        DateTime?          @map("moderated_at") @db.Timestamptz(3)
+  moderatedById      String?            @map("moderated_by") @db.Uuid
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -144,15 +162,35 @@ model Property {
   owner     Profile          @relation("PropertyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   category  PropertyCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   verifier  Profile?         @relation("PropertyVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  moderator Profile?         @relation("PropertyModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
   images    PropertyImage[]
   favorites Favorite[]
   inquiries PropertyInquiry[]
+  moderationLogs PropertyModerationLog[]
+  verificationLogs VerificationLog[]
 
   @@index([projectId, verificationStatus])
   @@index([ownerId, verificationStatus])
   @@index([verificationStatus, businessStatus])
   @@index([categoryId])
   @@map("properties")
+}
+
+/// Riwayat tindakan moderasi listing (SRS-F-ADM-06).
+model PropertyModerationLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  adminId    String?  @map("admin_id") @db.Uuid
+  /// "hide" atau "restore"; divalidasi di service + constraint database.
+  action     String
+  note       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  admin    Profile? @relation("ModerationActor", fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([propertyId, createdAt])
+  @@map("property_moderation_logs")
 }
 
 /// Foto properti. Berkas fisik di Supabase Storage; tabel hanya path.
@@ -194,18 +232,48 @@ model PropertyInquiry {
   propertyId  String        @map("property_id") @db.Uuid
   inquiryType InquiryType   @map("inquiry_type")
   message     String?
+  /// Jadwal kunjungan yang diusulkan pembeli (FR-BUY-02).
+  preferredAt DateTime?     @map("preferred_at") @db.Timestamptz(3)
+  /// Salinan usulan jadwal; wajib untuk `kunjungan` menurut constraint database.
+  proposedVisitAt DateTime? @map("proposed_visit_at") @db.Timestamptz(3)
+  /// Jadwal yang sudah dikonfirmasi agen saat menandai kunjungan dijadwalkan.
+  scheduledAt DateTime?     @map("scheduled_at") @db.Timestamptz(3)
+  /// Tawaran harga untuk pengajuan `minat_beli` (dari origin/main).
+  offerPrice  BigInt?       @map("offer_price")
   status      InquiryStatus @default(menunggu)
+  /// Agen yang ditugaskan menangani pengajuan ini (round-robin / reassign admin).
+  /// NULL hanya bila belum di-backfill atau tidak ada agen aktif saat dibuat.
+  assignedById     String?   @map("assigned_by_id") @db.Uuid
+  /// Waktu penugasan terakhir; dasar batas waktu respons 24 jam.
+  assignedAt       DateTime? @map("assigned_at") @db.Timestamptz(3)
+  /// Sumber penugasan terakhir: "round_robin" | "owner" | "reassign" | "backfill".
+  assignmentSource String?   @map("assignment_source")
+  /// Diisi saat agen menekan "Terima" (status melewati `menunggu`).
+  claimedAt        DateTime? @map("claimed_at") @db.Timestamptz(3)
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   buyer    Profile         @relation("InquiryBuyer", fields: [buyerId], references: [id], onDelete: Restrict)
   property Property        @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  assignee Profile?        @relation("InquiryAssignee", fields: [assignedById], references: [id], onDelete: SetNull)
   updates  InquiryUpdate[]
 
   @@index([propertyId, status])
   @@index([buyerId, createdAt])
   @@index([status, createdAt])
+  @@index([assignedById, status])
+  @@index([createdAt])
   @@map("property_inquiries")
+}
+
+/// Penanda giliran round-robin. Cukup satu baris (id = "global").
+model InquiryAssignmentCursor {
+  id          String   @id @default("global")
+  /// id agen yang terakhir mendapat giliran.
+  lastAgentId String?  @map("last_agent_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("inquiry_assignment_cursor")
 }
 
 /// Riwayat tindak lanjut pengajuan (SRS §7, opsional tetapi dipakai audit).
@@ -226,6 +294,41 @@ model InquiryUpdate {
 }
 
 /// Site plan proyek (opsional; hanya dipakai jika tersedia dan diizinkan).
+
+
+model ContactMessage {
+  id          String              @id @default(uuid()) @db.Uuid
+  name        String              @db.VarChar(120)
+  phone       String              @db.VarChar(30)
+  email       String              @db.VarChar(254)
+  projectName String              @map("project_name") @db.VarChar(160)
+  message     String              @db.VarChar(2000)
+  status      ContactMessageStatus @default(new)
+  adminNote   String?             @map("admin_note") @db.VarChar(1000)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([email, createdAt])
+  @@map("contact_messages")
+}
+
+model VerificationLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  adminId    String   @map("admin_id") @db.Uuid
+  decision   String   @db.VarChar(20)
+  note       String?  @db.VarChar(500)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  admin    Profile  @relation("VerificationAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([propertyId, createdAt])
+  @@index([adminId, createdAt])
+  @@map("verification_logs")
+}
+
 model SitePlan {
   id             String   @id @default(uuid()) @db.Uuid
   projectId      String   @map("project_id") @db.Uuid
@@ -282,10 +385,6 @@ model Notification {
   @@map("notifications")
 }
 
-// --- Berita & konten publik ---------------------------------------------
-
-/// Slide latar hero beranda. Berkas gambar boleh URL eksternal atau path
-/// Supabase Storage; hero publik merotasi slide aktif sesuai `sortOrder`.
 model HeroSlide {
   id        String   @id @default(uuid()) @db.Uuid
   imagePath String   @unique @map("image_path")

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 
-import { consume, reset, RATE_LIMITS } from "@/lib/auth/rate-limit";
+import { consumeShared, resetShared, RATE_LIMITS } from "@/lib/auth/rate-limit";
 import { getDb } from "@/lib/db/client";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formDataToObject, loginSchema, toFieldErrors } from "@/lib/validators/auth";
@@ -27,7 +27,7 @@ export async function penjualLoginAction(_prevState, formData) {
   }
 
   const key = `login:${parsed.data.email}`;
-  const limit = consume(key, RATE_LIMITS.login);
+  const limit = await consumeShared(key, RATE_LIMITS.login);
   if (!limit.ok) {
     return {
       ok: false,
@@ -75,7 +75,7 @@ export async function penjualLoginAction(_prevState, formData) {
     };
   }
 
-  reset(key);
+  await resetShared(key);
   redirect(HOME_BY_ROLE[profile.role] ?? "/");
 }
 

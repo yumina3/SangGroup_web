@@ -1,32 +1,34 @@
-import { Suspense } from "react";
-
-import PengaturanPenjual from "@/components/dashboard/settings/PengaturanPenjual";
-import { requirePageUser } from "@/lib/auth/current-user";
-import { getAgentProfileView } from "@/lib/services/properties";
+import { agentLogoutAction } from "@/app/(auth)/logout/actions";
+import PengaturanAkun from "@/components/dashboard/settings/PengaturanAkun";
+import { requireRole } from "@/lib/auth/session";
+import { getAccountProfile } from "@/lib/services/profile";
 
 export const metadata = { title: "Pengaturan" };
-
-/**
- * Pengaturan akun penjual — profil, keamanan, dan preferensi notifikasi.
- * Navbar/sidebar agen disediakan layout `/dashboard`, bukan halaman ini.
- *
- * `?tab=keamanan|notifikasi` membuka tab tersebut langsung.
- */
 export const instant = false;
 
-export default function AgentSettingsPage({ searchParams }) {
+/**
+ * Pengaturan akun penjual — profil, keamanan, dan preferensi notifikasi
+ * (SRS-F-ACC-01, SRS-F-SEL-11).
+ *
+ * Memakai komponen yang sama dengan halaman pengaturan admin agar formulir dan
+ * validasi tidak bercabang. Navbar/sidebar agen disediakan layout
+ * `/dashboard/penjual`, bukan halaman ini.
+ *
+ * `?tab=keamanan|notifikasi` membuka bagian tersebut langsung; menu profil di
+ * navbar agen memakai tautan ini.
+ */
+export default async function AgentSettingsPage({ searchParams }) {
+  const session = await requireRole("agent", "/dashboard/penjual/pengaturan");
+  const [profile, params] = await Promise.all([getAccountProfile(session.id), searchParams]);
+  const initialTab = typeof params?.tab === "string" ? params.tab : "profil";
+
   return (
-    <Suspense fallback={<PengaturanPenjual />}>
-      <SettingsSection searchParams={searchParams} />
-    </Suspense>
+    <PengaturanAkun
+      profile={profile}
+      logoutAction={agentLogoutAction}
+      contextLabel="Portal Agen"
+      showNotifications
+      initialTab={initialTab}
+    />
   );
-}
-
-async function SettingsSection({ searchParams }) {
-  const params = (await searchParams) ?? {};
-  const tab = typeof params.tab === "string" ? params.tab : "profil";
-  const user = await requirePageUser(["agent"]);
-  const agent = await getAgentProfileView(user.id);
-
-  return <PengaturanPenjual agent={agent} initialTab={tab} />;
 }

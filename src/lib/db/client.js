@@ -7,9 +7,9 @@ import { PrismaClient } from "@/generated/prisma/client";
 import { logger } from "@/lib/logging/logger";
 
 /**
- * Prisma Client 7 membutuhkan driver adapter (engine bawaan sudah dihapus).
- * Satu instance dipakai ulang di seluruh proses; di mode development instance
- * disimpan di globalThis agar hot reload tidak membuka kolam koneksi baru terus.
+ * Prisma dipakai hanya di server. Sampai DATABASE_URL tersedia, aplikasi tetap
+ * berjalan dan modul yang membutuhkan data menampilkan keadaan "belum
+ * dikonfigurasi" alih-alih gagal total.
  */
 
 const globalForPrisma = globalThis;
@@ -18,24 +18,12 @@ export function isDatabaseConfigured() {
   return Boolean(process.env.DATABASE_URL);
 }
 
-function createClient() {
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-
-  return new PrismaClient({
-    adapter,
-    log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
-  });
-}
-
 export function getDb() {
   if (!isDatabaseConfigured()) {
     throw new Error("DATABASE_URL belum dikonfigurasi");
   }
 
   if (!globalForPrisma.__sangPrisma) {
-<<<<<<< Updated upstream
-    globalForPrisma.__sangPrisma = createClient();
-=======
     // Prisma 7 memakai driver adapter; tanpa ini PrismaClient tidak bisa
     // membuka koneksi sama sekali. `pg` dipakai sebagai driver PostgreSQL.
     const adapter = new PrismaPg(createPool(), {
@@ -43,21 +31,31 @@ export function getDb() {
       // transaksi. Tanpa ini dua transaksi paralel yang menjalankan SQL
       // identik memakai nama yang sama dan PostgreSQL menolaknya dengan
       // "prepared statement already exists".
+      // `process.pid` + cap waktu juga perlu: `next build` menjalankan
+      // beberapa worker process sekaligus. Tiap proses memulai penghitung dari
+      // nol, jadi tanpa penanda proses dua worker bisa menghasilkan nama yang
+      // sama untuk SQL yang sama di pooler Supabase (transaction mode).
       statementNameGenerator: (query) =>
-        `sang_${(globalForPrisma.__sangStatementSeq += 1)}_${hashQuery(query.sql)}`,
+        `${statementTag()}_${(globalForPrisma.__sangStatementSeq += 1)}_${hashQuery(query.sql)}`,
     });
 
     globalForPrisma.__sangPrisma = new PrismaClient({
       adapter,
       log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
     });
->>>>>>> Stashed changes
   }
 
   return globalForPrisma.__sangPrisma;
 }
 
 globalForPrisma.__sangStatementSeq ??= 0;
+
+/** Awalan nama statement yang unik per proses (aman untuk banyak worker). */
+function statementTag() {
+  globalForPrisma.__sangStatementTag ??=
+    `sang_${process.pid.toString(36)}_${Date.now().toString(36)}`;
+  return globalForPrisma.__sangStatementTag;
+}
 
 /**
  * Satu pool per proses. Pool di-cache global supaya hot reload dev server
@@ -66,14 +64,31 @@ globalForPrisma.__sangStatementSeq ??= 0;
  */
 function createPool() {
   if (!globalForPrisma.__sangPgPool) {
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+    const pool = new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      // Pooler Supabase menutup koneksi idle; batas waktu singkat mencegah
+      // permintaan memakai socket basi.
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+    });
+
     // Tanpa listener `error`, koneksi idle yang putus bisa mematikan proses.
+    // Selain dicatat, pool dibuang supaya permintaan berikutnya membuka pool
+    // baru: pooler yang sedang tidak bisa dijangkau tidak membuat seluruh
+    // proses terus gagal karena memakai socket basi.
     pool.on("error", (error) => {
       logger.warn(
-        { event: "db.pool_idle_error", err: error?.message },
+        { event: "db.pool_idle_error", err: error?.message, code: error?.code },
         "Koneksi idle PostgreSQL terputus",
       );
+      if (globalForPrisma.__sangPgPool === pool) {
+        globalForPrisma.__sangPgPool = null;
+        // Prisma Client di-cache terpisah dan memegang adapter lama; buang juga
+        // agar `getDb()` berikutnya memasang adapter dengan pool yang baru.
+        globalForPrisma.__sangPrisma = null;
+      }
     });
+
     globalForPrisma.__sangPgPool = pool;
   }
 

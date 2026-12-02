@@ -37,11 +37,13 @@ export const INQUIRY_TYPE = {
 /**
  * Transisi tindak lanjut yang boleh dilakukan penjual (SRS §6.8):
  * PENDING → CONFIRMED | RESCHEDULED | REJECTED; CONFIRMED/RESCHEDULED → COMPLETED.
+ * RESCHEDULED tidak bisa kembali ke CONFIRMED karena jadwal yang sudah
+ * dikonfirmasi hanya bisa diselesaikan atau dijadwalkan ulang.
  */
 export const SELLER_INQUIRY_ACTIONS = {
   PENDING: ["CONFIRMED", "RESCHEDULED", "REJECTED"],
   CONFIRMED: ["COMPLETED", "RESCHEDULED", "REJECTED"],
-  RESCHEDULED: ["CONFIRMED", "COMPLETED", "REJECTED"],
+  RESCHEDULED: ["COMPLETED", "REJECTED"],
   REJECTED: [],
   COMPLETED: [],
   CANCELLED: [],

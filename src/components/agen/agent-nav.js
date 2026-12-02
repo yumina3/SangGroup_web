@@ -2,93 +2,79 @@ import {
   IconBadge,
   IconBuilding,
   IconChart,
-  IconFunnel,
   IconHelp,
   IconHome,
   IconInbox,
   IconMap,
-  IconPlug,
   IconSettings,
   IconSliders,
 } from "@/components/dashboard/icons";
 
-/**
- * Status sebuah rute dashboard.
- *
- * - "ready"      : halaman sudah dibangun dan sesuai SRS §3.6.
- * - "later"      : halaman ada di SRS tetapi modulnya dikerjakan terpisah.
- * - "outOfScope" : layar di luar lingkup SRS; menu ditampilkan dengan
- *                  keterangan "Segera" dan tidak bisa diklik.
- */
 export const NAV_STATUS = {
   ready: "ready",
   later: "later",
   outOfScope: "outOfScope",
 };
 
-/**
- * Menu sidebar dashboard agen.
- *
- * Struktur halaman mengikuti SRS §4; pengelompokan dan ikon mengikuti berkas
- * desain agen (Operasional, Intelligence & GIS, Pengaturan Sistem).
- */
+/** Menu hanya menampilkan modul yang masuk ruang lingkup SRS. */
 export const AGENT_NAV_GROUPS = [
   {
     title: null,
     items: [
-      {
-        label: "Dashboard",
-        href: "/dashboard/penjual",
-        status: NAV_STATUS.ready,
-        icon: IconHome,
-      },
+      { label: "Dashboard", href: "/dashboard/penjual", status: NAV_STATUS.ready, icon: IconHome },
     ],
   },
   {
     title: "Operasional",
     items: [
-      {
-        label: "Properti Saya",
-        href: "/dashboard/penjual/properti",
-        status: NAV_STATUS.ready,
-        icon: IconBuilding,
-      },
-      {
-        label: "Pengajuan Masuk",
-        href: "/dashboard/penjual/pengajuan",
-        status: NAV_STATUS.ready,
-        icon: IconInbox,
-      },
+      { label: "Properti Saya", href: "/dashboard/penjual/properti", status: NAV_STATUS.ready, icon: IconBuilding },
+      { label: "Pengajuan Masuk", href: "/dashboard/penjual/pengajuan", status: NAV_STATUS.ready, icon: IconInbox },
     ],
   },
   {
     title: "Intelligence & GIS",
     items: [
-      { label: "Analitik Penjualan", href: null, status: NAV_STATUS.outOfScope, icon: IconChart },
-      { label: "Kinerja Agen", href: null, status: NAV_STATUS.outOfScope, icon: IconBadge },
-      { label: "Corong Konversi", href: null, status: NAV_STATUS.outOfScope, icon: IconFunnel },
-      { label: "Masterplan GIS", href: null, status: NAV_STATUS.outOfScope, icon: IconMap },
+      {
+        label: "Analitik Penjualan",
+        href: "/dashboard/penjual/analitik",
+        status: NAV_STATUS.ready,
+        icon: IconChart,
+      },
+      {
+        label: "Kinerja Agen",
+        href: "/dashboard/penjual/kinerja",
+        status: NAV_STATUS.ready,
+        icon: IconBadge,
+      },
+      {
+        label: "Masterplan GIS",
+        href: "/dashboard/penjual/masterplan",
+        status: NAV_STATUS.ready,
+        icon: IconMap,
+      },
     ],
   },
   {
     title: "Pengaturan Sistem",
     items: [
-      { label: "Integrasi Layanan", href: null, status: NAV_STATUS.outOfScope, icon: IconPlug },
       {
         label: "Pengaturan",
         href: "/dashboard/penjual/pengaturan",
         status: NAV_STATUS.ready,
         icon: IconSliders,
       },
-      { label: "Pusat Bantuan", href: null, status: NAV_STATUS.outOfScope, icon: IconHelp },
+      {
+        label: "Pusat Bantuan",
+        href: "/dashboard/penjual/bantuan",
+        status: NAV_STATUS.ready,
+        icon: IconHelp,
+      },
     ],
   },
 ];
 
-/** Ikon cadangan bila item menu belum punya ikon. */
 export const FALLBACK_NAV_ICON = IconSettings;
 
-/** Menu aktif ditentukan dari pathname (prefix terpanjang yang cocok). */
 export function isNavActive(href, pathname) {
   if (!href || !pathname) return false;
   if (href === "/dashboard/penjual") return pathname === href;

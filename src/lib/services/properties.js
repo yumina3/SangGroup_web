@@ -2,9 +2,10 @@ import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
 import { getDb } from "@/lib/db/client";
+import { RESPONSE_WINDOW_MS } from "@/lib/domain/inquiry-assignment";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { logger } from "@/lib/logging/logger";
-import { enqueueAll, NOTIFICATION_TYPES } from "@/lib/services/notifications";
+import { createNotificationsFor, enqueueAll, NOTIFICATION_TYPES } from "@/lib/services/notifications";
 import { deletePropertyImageFile, publicImageUrl } from "@/lib/storage/supabase-storage";
 import { slugify } from "@/lib/slug";
 
@@ -23,14 +24,24 @@ import { slugify } from "@/lib/slug";
 export const ACTIVE_INQUIRY_STATUSES = ["menunggu", "dihubungi", "kunjungan_dijadwalkan"];
 
 const LISTING_INCLUDE = {
-  project: { select: { id: true, name: true, slug: true, address: true } },
+  project: {
+  select: {
+    id: true,
+    name: true,
+    slug: true,
+    address: true,
+    latitude: true,
+    longitude: true
+  },
+},
   category: { select: { id: true, name: true, slug: true } },
   owner: { select: { id: true, fullName: true } },
+  moderator: { select: { id: true, fullName: true } },
   images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
 };
 
 const CARD_INCLUDE = {
-  project: { select: { id: true, name: true, slug: true } },
+  project: { select: { id: true, name: true, slug: true, latitude: true, longitude: true } },
   category: { select: { id: true, name: true, slug: true } },
   images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
   _count: {
@@ -46,6 +57,26 @@ export function serializeImage(image) {
     altText: image.altText,
     sortOrder: image.sortOrder,
     isPrimary: image.isPrimary,
+  };
+}
+
+/**
+ * Prisma mengembalikan kolom `Decimal` sebagai objek Decimal, yang tidak bisa
+ * dioper dari Server Component ke Client Component. Ubah ke `number`; `null`
+ * tetap `null` agar properti tanpa koordinat tidak tampil sebagai 0.
+ */
+function decimalToNumber(value) {
+  if (value === null || value === undefined) return null;
+  return Number(value);
+}
+
+/** Proyek ikut membawa koordinat `Decimal`, jadi dinormalkan juga. */
+function serializeProject(project) {
+  if (!project) return null;
+  return {
+    ...project,
+    latitude: decimalToNumber(project.latitude),
+    longitude: decimalToNumber(project.longitude),
   };
 }
 
@@ -67,11 +98,11 @@ export function serializePublicProperty(property) {
     floors: property.floors,
     city: property.city,
     address: property.address,
-    latitude: property.latitude === null ? null : Number(property.latitude),
-    longitude: property.longitude === null ? null : Number(property.longitude),
+    latitude: decimalToNumber(property.latitude),
+    longitude: decimalToNumber(property.longitude),
     businessStatus: property.businessStatus,
     verificationStatus: property.verificationStatus,
-    project: property.project,
+    project: serializeProject(property.project),
     category: property.category,
     primaryImageUrl: primary ? publicImageUrl(primary.storagePath) : null,
     images: images.map(serializeImage),
@@ -86,6 +117,9 @@ function serializeAgentProperty(property) {
     ...serializePublicProperty(property),
     owner: property.owner,
     verificationNote: property.verificationNote,
+    moderationNote: property.moderationNote ?? null,
+    moderatedAt: property.moderatedAt?.toISOString() ?? null,
+    moderatedBy: property.moderator?.fullName ?? null,
     verifiedAt: property.verifiedAt?.toISOString() ?? null,
   };
 }
@@ -172,6 +206,7 @@ export async function listPublicProperties({
             { title: { contains: q, mode: "insensitive" } },
             { description: { contains: q, mode: "insensitive" } },
             { address: { contains: q, mode: "insensitive" } },
+            { city: { contains: q, mode: "insensitive" } },
           ],
         }
       : {}),
@@ -201,16 +236,17 @@ export async function listPublicProperties({
       : {}),
   };
 
-  const [total, rows] = await db.$transaction([
-    db.property.count({ where }),
-    db.property.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: CARD_INCLUDE,
-    }),
-  ]);
+  // Berurutan, bukan `$transaction([...])`: statement transaksi dikirim lewat
+  // satu koneksi tanpa await sehingga memicu DeprecationWarning `client.query()`
+  // di pg. Hitungan dan daftar tidak perlu atomik.
+  const total = await db.property.count({ where });
+  const rows = await db.property.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    include: CARD_INCLUDE,
+  });
 
   return {
     items: rows.map(serializePublicProperty),
@@ -253,16 +289,15 @@ export async function listAgentProperties(
       : {}),
   };
 
-  const [total, rows] = await db.$transaction([
-    db.property.count({ where }),
-    db.property.findMany({
-      where,
-      orderBy: { updatedAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: { ...CARD_INCLUDE, owner: { select: { id: true, fullName: true } } },
-    }),
-  ]);
+  // Berurutan, bukan `$transaction([...])` — lihat catatan di listPublicProperties.
+  const total = await db.property.count({ where });
+  const rows = await db.property.findMany({
+    where,
+    orderBy: { updatedAt: "desc" },
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    include: { ...CARD_INCLUDE, owner: { select: { id: true, fullName: true } } },
+  });
 
   return {
     items: rows.map(serializeAgentProperty),
@@ -314,19 +349,41 @@ export async function createProperty(ownerId, input) {
 
   const slug = await uniquePropertySlug(input.title);
 
-  const created = await db.property.create({
-    data: {
-      ...propertyWriteData(input),
-      ownerId,
-      projectId: input.projectId,
-      categoryId: input.categoryId,
-      slug,
-      verificationStatus: "pending",
-      businessStatus: "tersedia",
-    },
+  const adminIds = await db.profile.findMany({
+    where: { role: "admin", isActive: true },
     select: { id: true },
   });
 
+  const { created, notificationIds } = await db.$transaction(async (tx) => {
+    const verificationStatus = input.submitForVerification === false ? "draft" : "pending";
+    const property = await tx.property.create({
+      data: {
+        ...propertyWriteData(input),
+        ownerId,
+        projectId: input.projectId,
+        categoryId: input.categoryId,
+        slug,
+        verificationStatus,
+        businessStatus: "tersedia",
+      },
+      select: { id: true, title: true },
+    });
+
+    const notifications = verificationStatus === "pending"
+      ? await createNotificationsFor(tx, adminIds.map((admin) => admin.id), (userId) => ({
+          userId,
+          type: NOTIFICATION_TYPES.PROPERTY_SUBMITTED,
+          title: "Listing baru menunggu verifikasi",
+          body: `${property.title} dikirim untuk diperiksa oleh admin.`,
+          url: "/dashboard/admin/properti",
+          dedupeKey: `property:${property.id}:submitted:${userId}`,
+        }))
+      : [];
+
+    return { created: property, notificationIds: notifications };
+  });
+
+  await enqueueAll(notificationIds);
   logger.info({ event: "property.created", propertyId: created.id, ownerId }, "Listing dibuat");
   return getAgentProperty(ownerId, created.id);
 }
@@ -356,6 +413,9 @@ export async function updateProperty(agentId, propertyId, input) {
   if (!current) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
   }
+  if (current.verificationStatus === "pending") {
+    throw new AppError(ERROR_CODES.CONFLICT, "Listing sedang dalam antrean verifikasi dan tidak dapat diubah.", { status: 409 });
+  }
 
   const data = propertyWriteData(input);
 
@@ -370,22 +430,42 @@ export async function updateProperty(agentId, propertyId, input) {
     return String(current[field] ?? "") !== String(input[field] ?? "");
   });
 
+  const resubmitting = ["draft", "rejected", "hidden"].includes(current.verificationStatus)
+    && input.submitForVerification === true;
   const backToVerification = current.verificationStatus === "approved" && keyChanged;
+  const nextVerificationStatus = backToVerification || resubmitting
+    ? "pending"
+    : current.verificationStatus;
+  const adminIds = nextVerificationStatus === "pending" && current.verificationStatus !== "pending"
+    ? await db.profile.findMany({ where: { role: "admin", isActive: true }, select: { id: true } })
+    : [];
 
-  await db.property.update({
-    where: { id: propertyId },
-    data: {
-      ...data,
-      ...(backToVerification
-        ? {
-            verificationStatus: "pending",
-            verificationNote: null,
-            verifiedAt: null,
-            verifiedById: null,
-          }
-        : {}),
-    },
+  const notificationIds = await db.$transaction(async (tx) => {
+    await tx.property.update({
+      where: { id: propertyId },
+      data: {
+        ...data,
+        ...(backToVerification || resubmitting
+          ? {
+              verificationStatus: "pending",
+              verificationNote: null,
+              verifiedAt: null,
+              verifiedById: null,
+            }
+          : {}),
+      },
+    });
+    if (!adminIds.length) return [];
+    return createNotificationsFor(tx, adminIds.map((admin) => admin.id), (userId) => ({
+      userId,
+      type: NOTIFICATION_TYPES.PROPERTY_SUBMITTED,
+      title: "Listing menunggu verifikasi ulang",
+      body: "Perubahan listing dikirim untuk diperiksa oleh admin.",
+      url: "/dashboard/admin/properti",
+      dedupeKey: `property:${propertyId}:resubmitted:${Date.now()}:${userId}`,
+    }));
   });
+  await enqueueAll(notificationIds);
 
   return getAgentProperty(agentId, propertyId);
 }
@@ -400,19 +480,33 @@ export async function resubmitProperty(agentId, propertyId) {
   if (!current) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
   }
-  if (current.verificationStatus === "approved") {
-    throw new AppError(ERROR_CODES.CONFLICT, "Listing ini sudah disetujui.", { status: 409 });
+  if (!["draft", "rejected", "hidden"].includes(current.verificationStatus)) {
+    throw new AppError(ERROR_CODES.CONFLICT, "Hanya draft, listing ditolak, atau listing disembunyikan yang dapat dikirim untuk verifikasi.", { status: 409 });
+  }
+  if (current.verificationStatus === "hidden") {
+    throw new AppError(
+      ERROR_CODES.CONFLICT,
+      "Listing ini disembunyikan admin dan hanya admin yang dapat menampilkannya kembali.",
+      { status: 409 },
+    );
   }
 
-  await db.property.update({
-    where: { id: propertyId },
-    data: {
-      verificationStatus: "pending",
-      verificationNote: null,
-      verifiedAt: null,
-      verifiedById: null,
-    },
+  const admins = await db.profile.findMany({ where: { role: "admin", isActive: true }, select: { id: true } });
+  const notificationIds = await db.$transaction(async (tx) => {
+    await tx.property.update({
+      where: { id: propertyId },
+      data: { verificationStatus: "pending", verificationNote: null, verifiedAt: null, verifiedById: null },
+    });
+    return createNotificationsFor(tx, admins.map((admin) => admin.id), (userId) => ({
+      userId,
+      type: NOTIFICATION_TYPES.PROPERTY_SUBMITTED,
+      title: "Listing menunggu verifikasi",
+      body: "Listing dikirim ulang untuk diperiksa oleh admin.",
+      url: "/dashboard/admin/properti",
+      dedupeKey: `property:${propertyId}:resubmitted:${Date.now()}:${userId}`,
+    }));
   });
+  await enqueueAll(notificationIds);
 
   return getAgentProperty(agentId, propertyId);
 }
@@ -428,10 +522,13 @@ export async function updateBusinessStatus(agentId, propertyId, businessStatus) 
   const db = getDb();
   const current = await db.property.findFirst({
     where: { id: propertyId, ownerId: agentId },
-    select: { id: true, businessStatus: true },
+    select: { id: true, businessStatus: true, verificationStatus: true },
   });
   if (!current) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
+  }
+  if (current.verificationStatus !== "approved") {
+    throw new AppError(ERROR_CODES.CONFLICT, "Status ketersediaan hanya dapat diubah pada listing yang sudah terverifikasi.", { status: 409 });
   }
   if (!(BUSINESS_TRANSITIONS[current.businessStatus] ?? []).includes(businessStatus)) {
     throw new AppError(
@@ -441,7 +538,19 @@ export async function updateBusinessStatus(agentId, propertyId, businessStatus) 
     );
   }
 
-  await db.property.update({ where: { id: propertyId }, data: { businessStatus } });
+  // Update bersyarat mencegah dua request bersamaan memakai status lama.
+  const changed = await db.property.updateMany({
+    where: {
+      id: propertyId,
+      ownerId: agentId,
+      verificationStatus: "approved",
+      businessStatus: current.businessStatus,
+    },
+    data: { businessStatus },
+  });
+  if (changed.count !== 1) {
+    throw new AppError(ERROR_CODES.CONFLICT, "Status properti sudah berubah. Muat ulang halaman.", { status: 409 });
+  }
   return getAgentProperty(agentId, propertyId);
 }
 
@@ -460,10 +569,10 @@ export async function deleteProperty(agentId, propertyId) {
   if (!current) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
   }
-  if (!["pending", "rejected"].includes(current.verificationStatus)) {
+  if (!["draft", "pending", "rejected"].includes(current.verificationStatus)) {
     throw new AppError(
       ERROR_CODES.CONFLICT,
-      "Hanya listing berstatus pending atau rejected yang bisa dihapus.",
+      "Hanya listing draft, pending, atau rejected yang bisa dihapus.",
       { status: 409 },
     );
   }
@@ -485,6 +594,51 @@ export async function deleteProperty(agentId, propertyId) {
 
 // --- Admin --------------------------------------------------------------
 
+/** Detail listing untuk pemeriksaan admin, termasuk foto, koordinat, pemilik, dan riwayat keputusan. */
+export async function getAdminPropertyDetail(propertyId) {
+  const db = getDb();
+  const property = await db.property.findUnique({
+    where: { id: propertyId },
+    include: {
+      project: true,
+      category: true,
+      owner: { select: { id: true, fullName: true, phone: true } },
+      verifier: { select: { id: true, fullName: true } },
+      images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
+      verificationLogs: {
+        orderBy: { createdAt: "desc" },
+        include: { admin: { select: { fullName: true } } },
+      },
+      _count: { select: { inquiries: true, favorites: true } },
+    },
+  });
+  if (!property) return null;
+  return {
+    ...legacyProperty(property),
+    project: serializeProject(property.project),
+    category: property.category?.name ?? "—",
+    categoryInfo: property.category,
+    owner: property.owner,
+    verifier: property.verifier,
+    images: property.images.map((image) => ({
+      id: image.id,
+      url: publicImageUrl(image.storagePath),
+      altText: image.altText,
+      isPrimary: image.isPrimary,
+      sortOrder: image.sortOrder,
+    })),
+    verificationLogs: property.verificationLogs.map((log) => ({
+      id: log.id,
+      decision: log.decision,
+      note: log.note,
+      adminName: log.admin.fullName,
+      createdAt: log.createdAt.toISOString(),
+    })),
+    inquiryCount: property._count.inquiries,
+    favoriteCount: property._count.favorites,
+  };
+}
+
 export async function listAdminProperties({
   page = 1,
   pageSize = 20,
@@ -501,19 +655,18 @@ export async function listAdminProperties({
     ...(businessStatus ? { businessStatus } : {}),
   };
 
-  const [total, rows] = await db.$transaction([
-    db.property.count({ where }),
-    db.property.findMany({
-      where,
-      orderBy: { updatedAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: {
-        ...CARD_INCLUDE,
-        owner: { select: { id: true, fullName: true } },
-      },
-    }),
-  ]);
+  // Berurutan, bukan `$transaction([...])` — lihat catatan di listPublicProperties.
+  const total = await db.property.count({ where });
+  const rows = await db.property.findMany({
+    where,
+    orderBy: { updatedAt: "desc" },
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    include: {
+      ...CARD_INCLUDE,
+      owner: { select: { id: true, fullName: true } },
+    },
+  });
 
   return {
     items: rows.map(serializeAgentProperty),
@@ -572,6 +725,14 @@ export async function verifyProperty(adminId, propertyId, { decision, note }) {
         verifiedAt: new Date(),
       },
     });
+    await tx.verificationLog.create({
+      data: {
+        propertyId,
+        adminId,
+        decision,
+        note: decision === "rejected" ? note.trim() : null,
+      },
+    });
 
     const notification = await tx.notification.create({
       data: {
@@ -613,14 +774,40 @@ export async function verifyProperty(adminId, propertyId, { decision, note }) {
 
 }
 
+/**
+ * Jalankan tugas async dengan konkurensi terbatas.
+ *
+ * Pool `pg` hanya 10 koneksi. Menjalankan lebih banyak query sekaligus membuat
+ * Prisma adapter memakai koneksi yang sedang sibuk, sehingga pg mencatat
+ * `DeprecationWarning: Calling client.query() when the client is already
+ * executing a query`. Urutan hasil dipertahankan.
+ */
+async function mapLimit(tasks, limit) {
+  const results = new Array(tasks.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < tasks.length) {
+      const index = next;
+      next += 1;
+      results[index] = await tasks[index]();
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, tasks.length) }, worker),
+  );
+  return results;
+}
+
+/** Batas query paralel: di bawah jumlah koneksi pool agar aman. */
+const RECAP_QUERY_CONCURRENCY = 4;
+
 /** Rekap admin dari database, bukan angka hard-coded (FR-42, FR-43). */
 export async function getAdminRecap() {
   const db = getDb();
 
-  // Sengaja independen, bukan `$transaction([...])`. Di Prisma 7 adapter `pg`,
-  // statement transaksi dikirim lewat satu koneksi tanpa await sehingga query
-  // ke-11 memicu DeprecationWarning `client.query()` di pg (pool default 10
-  // koneksi). query ini hanya hitungan; membacanya tidak perlu atomik.
+  // Sengaja independen, bukan `$transaction([...])`: statement transaksi dikirim
+  // lewat satu koneksi tanpa await sehingga memicu DeprecationWarning pg.
+  // Query hitungan ini tidak perlu atomik, cukup dibatasi konkurensi-nya.
   const [
     totalProperties,
     byVerification,
@@ -631,20 +818,24 @@ export async function getAdminRecap() {
     usersByRole,
     totalFavorites,
     projects,
-  ] = await Promise.all([
-    db.property.count(),
-    db.property.groupBy({ by: ["verificationStatus"], _count: { _all: true } }),
-    db.property.groupBy({ by: ["businessStatus"], _count: { _all: true } }),
-    db.property.groupBy({ by: ["projectId"], _count: { _all: true } }),
-    db.propertyInquiry.groupBy({ by: ["status"], _count: { _all: true } }),
-    db.propertyInquiry.count(),
-    db.profile.groupBy({ by: ["role"], _count: { _all: true } }),
-    db.favorite.count(),
-    db.project.findMany({
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, slug: true },
-    }),
-  ]);
+  ] = await mapLimit(
+    [
+      () => db.property.count(),
+      () => db.property.groupBy({ by: ["verificationStatus"], _count: { _all: true } }),
+      () => db.property.groupBy({ by: ["businessStatus"], _count: { _all: true } }),
+      () => db.property.groupBy({ by: ["projectId"], _count: { _all: true } }),
+      () => db.propertyInquiry.groupBy({ by: ["status"], _count: { _all: true } }),
+      () => db.propertyInquiry.count(),
+      () => db.profile.groupBy({ by: ["role"], _count: { _all: true } }),
+      () => db.favorite.count(),
+      () =>
+        db.project.findMany({
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, slug: true },
+        }),
+    ],
+    RECAP_QUERY_CONCURRENCY,
+  );
 
   const projectName = new Map(projects.map((project) => [project.id, project.name]));
 
@@ -668,10 +859,182 @@ export async function getAdminRecap() {
   };
 }
 
+const MODERATION_STATUSES = ["approved", "hidden"];
+
+/**
+ * Daftar listing untuk layar Moderasi Data (SRS-F-ADM-06).
+ *
+ * Hanya listing yang sudah tayang (approved) atau sedang disembunyikan
+ * (hidden) yang relevan; listing pending tetap ditangani di antrean
+ * verifikasi. Data moderasi ikut disertakan agar tabel bisa menampilkan
+ * alasan dan waktu tindakan terakhir.
+ */
+export async function listModerationProperties() {
+  const db = getDb();
+  const rows = await db.property.findMany({
+    where: { verificationStatus: { in: MODERATION_STATUSES } },
+    orderBy: [{ moderatedAt: "desc" }, { updatedAt: "desc" }],
+    include: {
+      ...CARD_INCLUDE,
+      owner: { select: { id: true, fullName: true } },
+      moderator: { select: { id: true, fullName: true } },
+    },
+  });
+
+  return rows.map((property) => ({
+    id: property.id,
+    title: property.title,
+    slug: property.slug,
+    unit: property.unit ?? "",
+    cluster: property.project?.name ?? "—",
+    category: property.category?.name ?? "—",
+    agent: property.owner?.fullName ?? "—",
+    price: Number(property.price),
+    businessStatus: property.businessStatus,
+    verificationStatus: property.verificationStatus,
+    moderationNote: property.moderationNote ?? null,
+    moderatedAt: property.moderatedAt?.toISOString() ?? null,
+    moderatedBy: property.moderator?.fullName ?? null,
+    createdAt: property.createdAt.toISOString(),
+    updatedAt: property.updatedAt.toISOString(),
+    imageUrl: property.images[0] ? publicImageUrl(property.images[0].storagePath) : null,
+  }));
+}
+
+const MODERATION_ACTIONS = {
+  hide: {
+    from: "approved",
+    to: "hidden",
+    type: NOTIFICATION_TYPES.PROPERTY_HIDDEN,
+    title: "Listing Anda disembunyikan admin",
+  },
+  restore: {
+    from: "hidden",
+    to: "approved",
+    type: NOTIFICATION_TYPES.PROPERTY_RESTORED,
+    title: "Listing Anda tayang kembali",
+  },
+};
+
+/**
+ * Sembunyikan listing tayang atau tampilkan kembali listing tersembunyi
+ * (SRS-F-ADM-06).
+ *
+ * Setiap tindakan menulis satu baris audit `property_moderation_logs` dan
+ * mengirim notifikasi ke pemilik listing. Alasan wajib saat menyembunyikan
+ * agar agen tahu apa yang harus diperbaiki; saat menampilkan kembali alasan
+ * opsional dan dipakai sebagai catatan audit.
+ *
+ * @param {string} adminId
+ * @param {string} propertyId
+ * @param {{ action: "hide"|"restore", note?: string }} input
+ */
+export async function moderateProperty(adminId, propertyId, { action, note = "" }) {
+  const db = getDb();
+  const config = MODERATION_ACTIONS[action];
+  if (!config) {
+    throw new AppError(ERROR_CODES.VALIDATION, "Tindakan moderasi tidak dikenal.", {
+      status: 422,
+      fieldErrors: { action: "Pilih sembunyikan atau tampilkan kembali" },
+    });
+  }
+
+  const trimmed = String(note ?? "").trim();
+  if (action === "hide" && trimmed.length < 5) {
+    throw new AppError(ERROR_CODES.VALIDATION, "Alasan penyembunyian wajib diisi minimal 5 karakter.", {
+      status: 422,
+      fieldErrors: { note: "Alasan wajib diisi minimal 5 karakter" },
+    });
+  }
+  if (trimmed.length > 500) {
+    throw new AppError(ERROR_CODES.VALIDATION, "Alasan moderasi maksimal 500 karakter.", {
+      status: 422,
+      fieldErrors: { note: "Alasan maksimal 500 karakter" },
+    });
+  }
+
+  const property = await db.property.findUnique({
+    where: { id: propertyId },
+    select: { id: true, title: true, ownerId: true, verificationStatus: true },
+  });
+  if (!property) {
+    throw new AppError(ERROR_CODES.NOT_FOUND, "Listing tidak ditemukan.", { status: 404 });
+  }
+  if (property.verificationStatus !== config.from) {
+    throw new AppError(
+      ERROR_CODES.CONFLICT,
+      action === "hide"
+        ? "Hanya listing yang sedang tayang yang bisa disembunyikan."
+        : "Hanya listing yang disembunyikan yang bisa ditampilkan kembali.",
+      { status: 409 },
+    );
+  }
+
+  const logNote =
+    action === "hide" ? trimmed : trimmed || "Listing ditampilkan kembali oleh admin.";
+  const now = new Date();
+
+  const notificationId = await db.$transaction(async (tx) => {
+    const updated = await tx.property.updateMany({
+      where: { id: propertyId, verificationStatus: config.from },
+      data: {
+        verificationStatus: config.to,
+        moderationNote: action === "hide" ? trimmed : null,
+        moderatedById: adminId,
+        moderatedAt: now,
+      },
+    });
+    if (updated.count === 0) {
+      throw new AppError(ERROR_CODES.CONFLICT, "Listing sudah berubah. Muat ulang halaman.", {
+        status: 409,
+      });
+    }
+
+    await tx.propertyModerationLog.create({
+      data: { propertyId, adminId, action, note: logNote },
+    });
+
+    const notification = await tx.notification.create({
+      data: {
+        userId: property.ownerId,
+        type: config.type,
+        title: config.title,
+        body:
+          action === "hide"
+            ? `${property.title} disembunyikan dari katalog: ${trimmed}`
+            : `${property.title} sudah tayang kembali di katalog.`,
+        url: `/dashboard/penjual/properti/${propertyId}/ubah`,
+        dedupeKey: `property:${propertyId}:moderation:${action}:${now.getTime()}`,
+      },
+      select: { id: true },
+    });
+
+    return notification.id;
+  });
+
+  void enqueueAll([notificationId]).catch((error) => {
+    logger.warn(
+      {
+        event: "notification.enqueue_background_failed",
+        notificationId,
+        err: error?.message,
+      },
+      "Gagal memasukkan notifikasi ke antrean",
+    );
+  });
+
+  logger.info(
+    { event: "property.moderated", propertyId, action, adminId },
+    "Moderasi listing",
+  );
+
+  return { propertyId, action, verificationStatus: config.to };
+}
+
 // --- Rekap Properti (halaman admin) -------------------------------------
 
 const EMPTY_STATUS_COUNT = { tersedia: 0, dipesan: 0, terjual: 0 };
-const EMPTY_VERIFICATION_COUNT = { pending: 0, approved: 0, rejected: 0 };
+const EMPTY_VERIFICATION_COUNT = { draft: 0, pending: 0, approved: 0, rejected: 0, hidden: 0 };
 
 /**
  * Semua angka halaman Rekap Properti dalam satu query.
@@ -847,6 +1210,8 @@ export async function listRecapProperties({
     price: Number(property.price),
     businessStatus: property.businessStatus,
     verificationStatus: property.verificationStatus,
+    // ISO string agar aman melintasi batas Server → Client Component.
+    createdAt: property.createdAt.toISOString(),
     imageUrl: property.images[0] ? publicImageUrl(property.images[0].storagePath) : null,
   }));
 
@@ -878,7 +1243,7 @@ export async function getEmailsByIds(ids) {
 
 // --- Adapter untuk UI dashboard lama (frontend SRS menyusul) ------------
 
-const LEGACY_LISTING = { pending: "PENDING", approved: "VERIFIED", rejected: "REJECTED" };
+const LEGACY_LISTING = { draft: "DRAFT", pending: "PENDING", approved: "VERIFIED", rejected: "REJECTED", hidden: "HIDDEN" };
 const LEGACY_SALE = { tersedia: "AVAILABLE", dipesan: "BOOKED", terjual: "SOLD" };
 
 function legacyProperty(property) {
@@ -902,12 +1267,15 @@ function legacyProperty(property) {
     buildingArea: property.buildingArea,
     bedrooms: property.bedrooms,
     bathrooms: property.bathrooms,
-    latitude: property.latitude === null ? 0 : Number(property.latitude),
-    longitude: property.longitude === null ? 0 : Number(property.longitude),
+    latitude: property.latitude == null ? null : Number(property.latitude),
+    longitude: property.longitude == null ? null : Number(property.longitude),
     description: property.description,
     listingStatus: LEGACY_LISTING[property.verificationStatus] ?? "PENDING",
     saleStatus: LEGACY_SALE[property.businessStatus] ?? "AVAILABLE",
     rejectionReason: property.verificationNote,
+    moderationNote: property.moderationNote ?? null,
+    moderatedAt: property.moderatedAt?.toISOString() ?? null,
+    moderatedBy: property.moderator?.fullName ?? null,
     activeInquiries: property._count?.inquiries ?? 0,
     primaryPhotoUrl: primary ? publicImageUrl(primary.storagePath) : null,
     version: 0,
@@ -927,6 +1295,10 @@ export async function getAgentProfileView(agentId) {
     throw new AppError(ERROR_CODES.NOT_FOUND, "Profil agen tidak ditemukan.", { status: 404 });
   }
   const emails = await getEmailsByIds([agentId]);
+  const avatarRows = await db.$queryRaw`
+    SELECT raw_user_meta_data->>'avatar_path' AS "avatarPath"
+    FROM auth.users WHERE id = ${agentId}::uuid LIMIT 1
+  `.catch(() => []);
 
   return {
     id: profile.id,
@@ -935,14 +1307,20 @@ export async function getAgentProfileView(agentId) {
     phone: profile.phone ?? "",
     agencyName: "SANG Group",
     agentCode: `AGT-${profile.id.slice(0, 8).toUpperCase()}`,
-    avatarUrl: null,
+    avatarUrl: avatarUrlFromPath(avatarRows[0]?.avatarPath),
   };
+}
+
+/** Path metadata avatar → URL publik yang bisa dirender <img>. */
+function avatarUrlFromPath(path) {
+  if (!path) return null;
+  return publicImageUrl(path);
 }
 
 /** Data dashboard versi lama; dipakai UI sampai halaman SRS selesai. */
 export async function getAgentDashboard(agentId) {
   const db = getDb();
-  const [profile, properties, inquiries] = await Promise.all([
+  const [profile, properties, inquiries, avatarRows] = await Promise.all([
     db.profile.findUnique({
       where: { id: agentId },
       select: { id: true, fullName: true, phone: true },
@@ -954,18 +1332,31 @@ export async function getAgentDashboard(agentId) {
       include: {
         project: true,
         category: true,
+        moderator: { select: { id: true, fullName: true } },
         images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
         _count: {
-          select: { inquiries: { where: { status: { in: ACTIVE_INQUIRY_STATUSES } } } },
+          select: {
+            inquiries: {
+              where: {
+                status: { in: ACTIVE_INQUIRY_STATUSES },
+                assignedById: agentId,
+              },
+            },
+          },
         },
       },
     }),
     db.propertyInquiry.findMany({
-      where: { property: { ownerId: agentId } },
+      where: { assignedById: agentId },
       orderBy: { createdAt: "desc" },
       take: 60,
       include: {
         buyer: { select: { id: true, fullName: true, phone: true } },
+        updates: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { note: true, createdAt: true },
+        },
         property: {
           select: {
             id: true,
@@ -977,6 +1368,12 @@ export async function getAgentDashboard(agentId) {
         },
       },
     }),
+    db
+      .$queryRaw`
+        SELECT raw_user_meta_data->>'avatar_path' AS "avatarPath"
+        FROM auth.users WHERE id = ${agentId}::uuid LIMIT 1
+      `
+      .catch(() => []),
   ]);
 
   if (!profile) {
@@ -1012,7 +1409,7 @@ export async function getAgentDashboard(agentId) {
       phone: profile.phone ?? "",
       agencyName: "SANG Group",
       agentCode: `AGT-${profile.id.slice(0, 8).toUpperCase()}`,
-      avatarUrl: null,
+      avatarUrl: avatarUrlFromPath(avatarRows[0]?.avatarPath),
     },
     summary,
     properties: legacyProperties,
@@ -1030,14 +1427,14 @@ export async function getAgentDashboard(agentId) {
           ditolak: "REJECTED",
         }[inquiry.status] ?? "PENDING",
       createdAt: inquiry.createdAt.toISOString(),
-      scheduledAt: null,
+      scheduledAt: inquiry.scheduledAt?.toISOString() ?? inquiry.proposedVisitAt?.toISOString() ?? null,
       message: inquiry.message,
-      offerPrice: null,
-      sellerNote: null,
+      offerPrice: inquiry.offerPrice == null ? null : Number(inquiry.offerPrice),
+      sellerNote: inquiry.updates[0]?.note ?? null,
       buyer: {
         id: inquiry.buyer.id,
         name: inquiry.buyer.fullName,
-        phone: inquiry.buyer.phone ?? "",
+        phone: inquiry.status === "menunggu" ? "" : (inquiry.buyer.phone ?? ""),
         email: emails.get(inquiry.buyerId) ?? "",
       },
       property: {

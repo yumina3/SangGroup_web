@@ -23,7 +23,7 @@ export default function PageHeader({ eyebrow = [], title, description, meta, act
           </p>
         ) : null}
 
-        <h1 className="text-[22px] font-bold leading-tight text-ag-slate md:text-[24px]">
+        <h1 className="text-[24px] font-bold leading-tight tracking-tight text-ag-slate md:text-[26px]">
           {title}
         </h1>
 
