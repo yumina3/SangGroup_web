@@ -5,7 +5,7 @@ import { propertyCreateSchema } from "@/lib/validators/domain";
 
 /** Listing milik agen (FR-31, FR-34). */
 export const GET = withRoute(async (request) => {
-  const user = await requireApiUser(["seller"]);
+  const user = await requireApiUser(["agent"]);
   const { searchParams } = request.nextUrl;
   const { page, pageSize } = readPagination(searchParams, { defaultSize: 12 });
 
@@ -21,7 +21,7 @@ export const GET = withRoute(async (request) => {
 
 /** Buat listing; otomatis masuk antrean verifikasi (BR-19). */
 export const POST = withRoute(async (request) => {
-  const user = await requireApiUser(["seller"]);
+  const user = await requireApiUser(["agent"]);
   const input = await readJson(request, propertyCreateSchema);
   return ok(await createProperty(user.id, input), { status: 201 });
 });

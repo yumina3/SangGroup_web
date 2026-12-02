@@ -7,7 +7,7 @@ import { enqueueNotification, isQueueConfigured } from "@/lib/queue/notification
 
 /** Kirim notifikasi uji lewat outbox + worker yang sama dengan kejadian bisnis. */
 export const POST = withRoute(async () => {
-  const user = await requireApiUser(["buyer", "seller", "admin"]);
+  const user = await requireApiUser(["buyer", "agent", "admin"]);
 
   if (!isPushConfigured()) {
     throw new AppError(ERROR_CODES.NOT_CONFIGURED, "VAPID belum dikonfigurasi di server.", {

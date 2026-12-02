@@ -49,7 +49,7 @@ export default function UserDrawer({
   const [email, setEmail] = useState(user?.email ?? "");
   const [phoneLocal, setPhoneLocal] = useState(localPhone(user?.phone));
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState(user?.role ?? "seller");
+  const [role, setRole] = useState(user?.role ?? "agent");
   const [isActive, setIsActive] = useState(user?.isActive ?? true);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -214,7 +214,7 @@ export default function UserDrawer({
                   onChange={(event) => setRole(event.target.value)}
                   className={inputClass()}
                 >
-                  <option value="seller">Penjual/Agen</option>
+                  <option value="agent">Penjual/Agen</option>
                   <option value="admin">Admin</option>
                 </select>
               </Field>
@@ -313,7 +313,7 @@ export default function UserDrawer({
                   className={inputClass()}
                 >
                   <option value="buyer">Pembeli</option>
-                  <option value="seller">Penjual/Agen</option>
+                  <option value="agent">Penjual/Agen</option>
                   <option value="admin">Admin</option>
                 </select>
               </Field>
