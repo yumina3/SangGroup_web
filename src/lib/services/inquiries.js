@@ -171,20 +171,29 @@ function serializeInquiry(
     inquiryType: inquiry.inquiryType,
     message: inquiry.message,
     proposedVisitAt: inquiry.proposedVisitAt?.toISOString() ?? null,
+    // Nama lama yang masih dipakai UI board pembeli dan agen.
+    preferredAt: inquiry.proposedVisitAt?.toISOString() ?? null,
     scheduledAt: inquiry.scheduledAt?.toISOString() ?? null,
     offerPrice: inquiry.offerPrice == null ? null : Number(inquiry.offerPrice),
     status: inquiry.status,
     createdAt: inquiry.createdAt.toISOString(),
     updatedAt: inquiry.updatedAt.toISOString(),
-    preferredAt: inquiry.preferredAt?.toISOString() ?? null,
-    scheduledAt: inquiry.scheduledAt?.toISOString() ?? null,
     property: {
       id: inquiry.property.id,
       slug: inquiry.property.slug,
       title: inquiry.property.title,
       price: Number(inquiry.property.price),
       businessStatus: inquiry.property.businessStatus,
-      project: inquiry.property.project,
+      // Koordinat proyek bertipe Decimal; jangan dioper mentah ke Client Component.
+      project: inquiry.property.project
+        ? {
+            ...inquiry.property.project,
+            latitude:
+              inquiry.property.project.latitude === null ? null : Number(inquiry.property.project.latitude),
+            longitude:
+              inquiry.property.project.longitude === null ? null : Number(inquiry.property.project.longitude),
+          }
+        : null,
       primaryImageUrl: primary ? publicImageUrl(primary.storagePath) : null,
     },
     buyer: {

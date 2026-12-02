@@ -81,6 +81,7 @@ export default function InquiryBoard({ items, properties, transitions, filterLab
           const highlighted = focusId === inquiry.id;
           const note = inquiry.sellerNote;
           const scheduledAt = inquiry.scheduledAt;
+          const preferredAt = inquiry.preferredAt ?? inquiry.proposedVisitAt ?? null;
 
           return (
             <li
