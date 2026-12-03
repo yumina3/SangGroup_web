@@ -47,7 +47,12 @@ export default function VerificationQueue({
           }
           action={
             query ? (
-              <ActionButton as="link" href="/dashboard/admin" variant="outline" size="sm">
+              <ActionButton
+                as="link"
+                href="/dashboard/admin/verifikasi"
+                variant="outline"
+                size="sm"
+              >
                 Hapus pencarian
               </ActionButton>
             ) : null

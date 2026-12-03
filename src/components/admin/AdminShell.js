@@ -48,7 +48,7 @@ export default function AdminShell({ profile, logoutAction, children }) {
           logoutAction={logoutAction}
         />
 
-        <div className="flex min-h-0 flex-1 flex-col bg-white lg:rounded-t-[26px] lg:shadow-xl">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white lg:rounded-t-[26px] lg:shadow-xl">
           <AdminTopbar
             profile={profile}
             logoutAction={logoutAction}
@@ -59,7 +59,7 @@ export default function AdminShell({ profile, logoutAction, children }) {
           <main
             id="admin-main"
             tabIndex={-1}
-            className="w-full flex-1 px-4 py-6 outline-none md:px-8 md:py-8"
+            className="w-full min-w-0 flex-1 px-4 py-6 outline-none md:px-8 md:py-8"
           >
             {children}
           </main>
@@ -156,20 +156,6 @@ function SidebarContent({ logoutAction, onNavigate }) {
 
 function SidebarNav({ onNavigate }) {
   const pathname = usePathname();
-  const [hash, setHash] = useState("");
-
-  // `/dashboard/admin#antrean-verifikasi` dan `/dashboard/admin` berbagi
-  // pathname, jadi menu yang aktif juga ditentukan oleh hash.
-  useEffect(() => {
-    const sync = () => setHash(window.location.hash);
-    sync();
-    window.addEventListener("hashchange", sync);
-    window.addEventListener("admin-nav-hash", sync);
-    return () => {
-      window.removeEventListener("hashchange", sync);
-      window.removeEventListener("admin-nav-hash", sync);
-    };
-  }, [pathname]);
 
   return (
     <nav aria-label="Navigasi dashboard admin" className="flex flex-col pb-4">
@@ -184,9 +170,7 @@ function SidebarNav({ onNavigate }) {
               const Icon = item.icon;
               const ready = item.status === ADMIN_NAV_STATUS.ready;
               const active =
-                ready && item.href
-                  ? isActiveHref(item.href, pathname, hash)
-                  : false;
+                ready && item.href ? isActiveHref(item.href, pathname) : false;
 
               return (
                 <li key={item.label}>
@@ -194,17 +178,6 @@ function SidebarNav({ onNavigate }) {
                     <Link
                       href={item.href}
                       onClick={onNavigate}
-                      onNavigate={() => {
-                        // Tautan anchor tidak memicu navigasi Next; sorotan
-                        // menu harus diperbarui manual.
-                        const next =
-                          typeof window === "undefined"
-                            ? ""
-                            : window.location.hash;
-                        window.dispatchEvent(
-                          new CustomEvent("admin-nav-hash", { detail: next }),
-                        );
-                      }}
                       aria-current={active ? "page" : undefined}
                       className={[
                         "flex min-h-9 items-center gap-2.5 rounded-lg py-2 pl-2.5 pr-2.5 text-[13px] leading-5 no-underline transition-colors",
@@ -265,18 +238,10 @@ function NavBadge({ tone = "warning", children }) {
   );
 }
 
-/**
- * Cocokkan `href` menu dengan lokasi sekarang. Menu dengan anchor hanya aktif
- * bila anchor-nya sama, sehingga "Dashboard" dan "Verifikasi Listing" tidak
- * menyala bersamaan.
- */
-function isActiveHref(href, pathname, hash) {
-  const [hrefPath, hrefHash] = href.split("#");
-  const currentHash = (hash ?? "").replace(/^#/, "");
-  if (hrefHash) return pathname === hrefPath && hrefHash === currentHash;
-  if (hrefPath === "/dashboard/admin")
-    return pathname === hrefPath && currentHash === "";
-  return pathname === hrefPath || pathname.startsWith(`${hrefPath}/`);
+/** Cocokkan `href` menu dengan lokasi sekarang. */
+function isActiveHref(href, pathname) {
+  if (href === "/dashboard/admin") return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function AdminTopbar({ profile, logoutAction, menuOpen, onToggleMenu }) {
@@ -301,7 +266,7 @@ function AdminTopbar({ profile, logoutAction, menuOpen, onToggleMenu }) {
 
       <form
         role="search"
-        action="/dashboard/admin"
+        action="/dashboard/admin/verifikasi"
         className="hidden min-w-0 flex-1 md:block md:max-w-md"
       >
         <div className="relative flex items-center">
@@ -325,7 +290,7 @@ function AdminTopbar({ profile, logoutAction, menuOpen, onToggleMenu }) {
 
       <div className="ml-auto flex shrink-0 items-center gap-2 md:gap-3">
         <a
-          href="/dashboard/admin#antrean-verifikasi"
+          href="/dashboard/admin/verifikasi"
           aria-label="Buka antrean verifikasi"
           title="Antrean verifikasi"
           className="relative flex h-10 w-10 items-center justify-center rounded-lg text-ag-slate-secondary transition-colors hover:bg-ag-surface-low hover:text-ag-forest"

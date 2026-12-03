@@ -60,7 +60,7 @@ export const ADMIN_NAV_GROUPS = [
       },
       {
         label: "Verifikasi Listing",
-        href: "/dashboard/admin#antrean-verifikasi",
+        href: "/dashboard/admin/verifikasi",
         status: ADMIN_NAV_STATUS.ready,
         icon: IconBadge,
       },

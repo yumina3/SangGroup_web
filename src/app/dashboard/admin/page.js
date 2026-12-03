@@ -1,10 +1,10 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import ListingStatusPanel from "@/components/admin/ListingStatusPanel";
 import RecentActivity from "@/components/admin/RecentActivity";
-import VerificationQueue from "@/components/admin/VerificationQueue";
 import ActionButton from "@/components/dashboard/ActionButton";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatCard from "@/components/dashboard/StatCard";
@@ -20,16 +20,10 @@ import {
 import { countProfilesByRole } from "@/lib/auth/profile";
 import { requireRole } from "@/lib/auth/session";
 import { formatLongDate } from "@/lib/dashboard/format";
-import {
-  filterVerificationQueue,
-  toVerificationQueueItems,
-} from "@/lib/dashboard/verification-queue";
 import { listRecentInquiriesForAdmin } from "@/lib/services/admin";
 import { getAdminRecap, listAdminProperties } from "@/lib/services/properties";
 
 export const metadata = { title: "Rekap Admin" };
-
-const QUEUE_LIMIT = 20;
 
 /**
  * Ringkasan admin (SRS-F-ADM-05).
@@ -38,33 +32,21 @@ const QUEUE_LIMIT = 20;
  * (`getAdminRecap`), antrean pending (`listAdminProperties`), dan aktivitas
  * terbaru dari pengajuan + pengguna yang baru masuk.
  */
-export default function AdminDashboardPage({ searchParams }) {
+export default function AdminDashboardPage() {
   return (
     <div className="space-y-5">
       <Suspense fallback={<AdminDashboardSkeleton />}>
-        <AdminDashboardContent getSearchParams={async () => searchParams} />
+        <AdminDashboardContent />
       </Suspense>
     </div>
   );
 }
 
-/**
- * `searchParams` hanya di-await di dalam komponen async, bukan dioper sebagai
- * promise yang di-unwrap React saat render sinkron. Unwrap seperti itu membuat
- * Next.js membaca permintaan di jalur render yang sama dengan query database,
- * sehingga pool `pg` menerima `client.query()` saat klien sedang mengeksekusi
- * query lain (DeprecationWarning pg 9).
- */
-async function AdminDashboardContent({ getSearchParams }) {
+/** Ringkasan operasional admin; antrean verifikasi punya halaman sendiri. */
+async function AdminDashboardContent() {
   await connection();
 
-  const [profile, params] = await Promise.all([
-    requireRole("admin", "/dashboard/admin"),
-    getSearchParams(),
-  ]);
-
-  const query =
-    typeof params?.q === "string" ? params.q.trim() : "";
+  const profile = await requireRole("admin", "/dashboard/admin");
   const now = new Date();
 
   const [recap, pending, recentInquiries, userResult] = await Promise.all([
@@ -76,8 +58,6 @@ async function AdminDashboardContent({ getSearchParams }) {
 
   const userCounts = userResult.ok ? userResult.counts : null;
 
-  const verificationQueue = toVerificationQueueItems(pending.items, now);
-  const queue = filterVerificationQueue(verificationQueue, query);
   const oldestPending = pending.items.reduce(
     (oldest, item) => (item.updatedAt < oldest ? item.updatedAt : oldest),
     pending.items[0]?.updatedAt ?? "",
@@ -113,7 +93,7 @@ async function AdminDashboardContent({ getSearchParams }) {
       <PageHeader
         eyebrow={["Portal Admin", formatLongDate(now)]}
         title={`Selamat datang, ${firstName}`}
-        description="Pantau verifikasi listing, pengguna, dan aktivitas sistem SANG Group."
+        description="Pantau status listing, pengguna, dan aktivitas sistem SANG Group."
         actions={
           <>
             <AdminExportButton
@@ -130,7 +110,11 @@ async function AdminDashboardContent({ getSearchParams }) {
               byProject={recap.byProject}
               generatedAt={now.toISOString()}
             />
-            <ActionButton as="link" href="#antrean-verifikasi" variant="primary">
+            <ActionButton
+              as="link"
+              href="/dashboard/admin/verifikasi"
+              variant="primary"
+            >
               <IconBadge size={16} />
               Buka Antrean Verifikasi
             </ActionButton>
@@ -151,12 +135,12 @@ async function AdminDashboardContent({ getSearchParams }) {
             lalu.
           </p>
         </div>
-        <a
-          href="#antrean-verifikasi"
+        <Link
+          href="/dashboard/admin/verifikasi"
           className="shrink-0 pl-6 text-[12px] font-semibold text-ag-slate underline decoration-ag-booked/50 underline-offset-4 hover:text-ag-forest sm:pl-0"
         >
           Tinjau sekarang →
-        </a>
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -190,19 +174,9 @@ async function AdminDashboardContent({ getSearchParams }) {
         />
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-5">
-        <div id="antrean-verifikasi" className="scroll-mt-24">
-          <VerificationQueue
-            items={queue}
-            query={query}
-            pendingCount={pendingCount}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-          <ListingStatusPanel status={listingStatus} />
-          <RecentActivity items={recentActivity} />
-        </div>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <ListingStatusPanel status={listingStatus} />
+        <RecentActivity items={recentActivity} />
       </div>
     </>
   );
@@ -213,12 +187,9 @@ function AdminDashboardSkeleton() {
     <div className="space-y-5">
       <HeaderSkeleton />
       <StatGridSkeleton />
-      <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <PanelSkeleton rows={3} />
         <PanelSkeleton rows={4} />
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <PanelSkeleton rows={3} />
-          <PanelSkeleton rows={4} />
-        </div>
       </div>
     </div>
   );
