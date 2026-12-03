@@ -67,7 +67,7 @@ export function priceBandOf(price) {
 }
 
 /** Bentuk satu listing menjadi titik peta. */
-function toMapPoint(property, index, bounds) {
+function toMapPoint(property, index) {
   const center = centerOf(property.cluster);
   const hasCoordinate =
     Number.isFinite(property.latitude) && Number.isFinite(property.longitude);
@@ -75,10 +75,6 @@ function toMapPoint(property, index, bounds) {
   const point = hasCoordinate
     ? { lat: property.latitude, lng: property.longitude }
     : approximatePoint(center, property.id ?? `unit-${index}`);
-
-  // Proyeksi linear ke persen peta; bounds dihitung dari titik yang ada.
-  const x = ((point.lng - bounds.minLng) / Math.max(bounds.spanLng, 1e-6)) * 100;
-  const y = ((bounds.maxLat - point.lat) / Math.max(bounds.spanLat, 1e-6)) * 100;
 
   return {
     id: property.id,
@@ -96,45 +92,14 @@ function toMapPoint(property, index, bounds) {
     longitude: point.lng,
     approximate: !hasCoordinate,
     priceBand: priceBandOf(property.price),
-    // Ditahan dalam 8–92% / 10–90% agar pin tidak menempel di tepi peta.
-    x: Math.min(92, Math.max(8, x)),
-    y: Math.min(90, Math.max(10, y)),
   };
-}
-
-/** Satu titik per listing: koordinat asli bila ada, selain itu perkiraan. */
-function resolvePoint(property, index) {
-  const hasCoordinate =
-    Number.isFinite(property.latitude) && Number.isFinite(property.longitude);
-
-  if (hasCoordinate) return { lat: property.latitude, lng: property.longitude };
-  return approximatePoint(centerOf(property.cluster), property.id ?? `unit-${index}`);
 }
 
 export async function getAgentMasterplan() {
   const { properties } = await getAgentDashboard();
 
   const visible = properties.filter((property) => property.listingStatus !== "DRAFT");
-  const plotted = visible.map((property, index) => ({ property, index }));
-
-  // Bounds dihitung dari titik yang benar-benar ada. `Math.max(...[], fallback)`
-  // tetap aman untuk agen yang belum punya listing.
-  const coordinates = plotted.map(({ property, index }) => resolvePoint(property, index));
-  const lats = coordinates.map((point) => point.lat);
-  const lngs = coordinates.map((point) => point.lng);
-  const padLat = 0.004;
-  const padLng = 0.004;
-  const bounds = {
-    maxLat: Math.max(...lats) + padLat,
-    minLat: Math.min(...lats) - padLat,
-    minLng: Math.min(...lngs) - padLng,
-  };
-  bounds.spanLat = bounds.maxLat - bounds.minLat;
-  bounds.spanLng = Math.max(...lngs) + padLng - bounds.minLng;
-
-  const points = plotted.map(({ property, index }) =>
-    toMapPoint(property, index, bounds),
-  );
+  const points = visible.map((property, index) => toMapPoint(property, index));
 
   const clusters = Array.from(
     new Set(visible.map((property) => property.cluster).filter(Boolean)),

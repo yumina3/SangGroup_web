@@ -70,21 +70,9 @@ export async function getAdminMasterplan() {
   const plotted = items.map((property, index) => ({ property, index }));
   const coordinates = plotted.map(({ property, index }) => resolvePoint(property, index));
 
-  const lats = coordinates.map((point) => point.lat);
-  const lngs = coordinates.map((point) => point.lng);
-  const padLat = 0.004;
-  const padLng = 0.004;
-  const maxLat = Math.max(...lats) + padLat;
-  const minLat = Math.min(...lats) - padLat;
-  const minLng = Math.min(...lngs) - padLng;
-  const spanLat = maxLat - minLat;
-  const spanLng = Math.max(...lngs) + padLng - minLng;
-
   const points = plotted.map(({ property, index }) => {
     const point = coordinates[index];
     const center = centerOf(property.cluster);
-    const x = ((point.lng - minLng) / Math.max(spanLng, 1e-6)) * 100;
-    const y = ((maxLat - point.lat) / Math.max(spanLat, 1e-6)) * 100;
 
     return {
       id: property.id,
@@ -106,8 +94,8 @@ export async function getAdminMasterplan() {
       buildingArea: property.buildingArea ?? null,
       imageUrl: property.primaryImageUrl ?? property.primaryPhotoUrl ?? null,
       approximate: point.approximate,
-      x: Math.min(92, Math.max(8, x)),
-      y: Math.min(90, Math.max(10, y)),
+      latitude: point.lat,
+      longitude: point.lng,
     };
   });
 
