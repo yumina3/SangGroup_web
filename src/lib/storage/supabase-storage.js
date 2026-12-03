@@ -122,9 +122,12 @@ export async function verifyUploadedPropertyObject({ storagePath, contentType, s
   if (error || !data) {
     throw new AppError(ERROR_CODES.VALIDATION, "Foto belum berhasil diunggah ke Storage.", { status: 422, cause: error });
   }
+  // `storage.info()` mengembalikan `contentType`/`size` di level atas object
+  // (supabase-js 2.x). Sebagian versi lama menaruhnya di `metadata`, jadi
+  // keduanya dibaca agar verifikasi tidak selalu gagal.
   const metadata = data.metadata ?? {};
-  const actualType = metadata.mimetype ?? metadata.contentType ?? null;
-  const actualSize = Number(metadata.size ?? metadata.contentLength ?? NaN);
+  const actualType = data.contentType ?? metadata.mimetype ?? metadata.contentType ?? null;
+  const actualSize = Number(data.size ?? metadata.size ?? metadata.contentLength ?? NaN);
   if (actualType !== contentType || actualSize !== sizeBytes) {
     throw new AppError(ERROR_CODES.VALIDATION, "Metadata foto tidak sesuai dengan berkas yang divalidasi.", { status: 422 });
   }

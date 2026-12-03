@@ -1278,6 +1278,9 @@ function legacyProperty(property) {
     moderatedBy: property.moderator?.fullName ?? null,
     activeInquiries: property._count?.inquiries ?? 0,
     primaryPhotoUrl: primary ? publicImageUrl(primary.storagePath) : null,
+    // Dipakai formulir ubah agar foto lama bisa diurutkan, dijadikan utama,
+    // atau dihapus tanpa perlu memuat ulang dari API.
+    images: (property.images ?? []).map(serializeImage),
     version: 0,
     createdAt: property.createdAt.toISOString(),
     updatedAt: property.updatedAt.toISOString(),
@@ -1333,7 +1336,7 @@ export async function getAgentDashboard(agentId) {
         project: true,
         category: true,
         moderator: { select: { id: true, fullName: true } },
-        images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1 },
+        images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
         _count: {
           select: {
             inquiries: {
